@@ -76,6 +76,18 @@ class Feed(
         return snapshot
     }
 
+    /** One star system, cached like bobctl's (systems change only through scans). */
+    suspend fun system(star: String): Pair<StarSystem?, String?> {
+        val f = api.get("systems/$star", "/v1/locations/$star", ttlMs = Ttl.SYSTEM)
+        return f.data?.let { systemFrom(star, it.obj()) } to f.error
+    }
+
+    /** One body's details, read when its system opens. */
+    suspend fun details(code: String): Pair<BodyDetails?, String?> {
+        val f = api.get("locations/$code", "/v1/locations/$code", ttlMs = Ttl.SYSTEM)
+        return f.data?.let { detailsFrom(code, it.obj()) } to f.error
+    }
+
     /** The last star each replicant was in. Mid-surge the API reports no star, so the one it left is the origin. */
     @Synchronized
     fun origin(code: String, star: String): String {

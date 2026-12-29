@@ -1,0 +1,79 @@
+{
+  "devices": [
+    {
+      "device_code": "08115975",
+      "device_type": "mining_drone",
+      "status": "idle"
+    },
+    {
+      "device_code": "8DADB435",
+      "device_type": "mining_drone",
+      "status": "idle"
+    }
+  ],
+  "inventory": [
+    {
+      "quantity": 105,
+      "resource_type": "rares"
+    }
+  ],
+  "location": "CORJORYX-1",
+  "location_type": "planet",
+  "moons": [],
+  "planet": {
+    "atmo_o2_pct": 25.47,
+    "atmo_pressure_atm": 0.329,
+    "atmo_toxicity": 5.83,
+    "atmosphere": true,
+    "axial_tilt_deg": 17.9,
+    "biosphere_index": 0.0,
+    "category": "volcanic",
+    "density_gcc": 3.71,
+    "designation": "CORJORYX-1",
+    "hydrosphere_pct": 0.97,
+    "in_habitable_zone": false,
+    "life_stage": "none",
+    "location_type": "terrestrial",
+    "magnetic_field": true,
+    "mass_earth": 1.0439,
+    "name": null,
+    "orbital_distance_au": 0.081,
+    "orbital_period_days": 12.55,
+    "radius_earth": 1.1579,
+    "rings": false,
+    "rotation_period_hours": 886.1,
+    "scanned": true,
+    "surface_gravity": 0.78,
+    "surface_temp_c": 320.0,
+    "surface_temp_k": 593.0,
+    "tags": [
+      "rocky"
+    ],
+    "tectonic_index": 25.72,
+    "type": "terrestrial"
+  },
+  "resource_sites": [
+    {
+      "designation": "CORJORYX-1-SAL-1",
+      "name": "Ejected Instrument Package",
+      "resources_remaining_pct": {
+        "rares": 0,
+        "silicates": 100,
+        "volatiles": 100
+      },
+      "site_index": 0,
+      "site_type": "salvage"
+    },
+    {
+      "designation": "CORJORYX-1-SAL-2",
+      "name": "Crashed Vessel",
+      "resources_remaining_pct": {
+        "carbon": 100,
+        "conductive": 100,
+        "structural": 100
+      },
+      "site_index": 1,
+      "site_type": "salvage"
+    }
+  ]
+}
