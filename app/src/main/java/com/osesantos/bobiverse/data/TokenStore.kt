@@ -4,6 +4,7 @@ import android.content.Context
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
+import androidx.core.content.edit
 import java.security.KeyStore
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
@@ -47,11 +48,11 @@ class KeystoreTokenStore(context: Context) : TokenStore {
     override fun set(token: String) {
         val cipher = Cipher.getInstance(TRANSFORM).apply { init(Cipher.ENCRYPT_MODE, key()) }
         val blob = cipher.iv + cipher.doFinal(token.toByteArray())
-        prefs.edit().putString(FIELD, Base64.encodeToString(blob, Base64.NO_WRAP)).apply()
+        prefs.edit { putString(FIELD, Base64.encodeToString(blob, Base64.NO_WRAP)) }
     }
 
     override fun clear() {
-        prefs.edit().remove(FIELD).apply()
+        prefs.edit { remove(FIELD) }
     }
 
     private companion object {

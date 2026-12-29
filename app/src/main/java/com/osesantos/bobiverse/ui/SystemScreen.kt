@@ -1,0 +1,170 @@
+package com.osesantos.bobiverse.ui
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.osesantos.bobiverse.data.Body
+import com.osesantos.bobiverse.data.BodyDetails
+import com.osesantos.bobiverse.data.BodyKind
+import com.osesantos.bobiverse.data.Snapshot
+import com.osesantos.bobiverse.data.StarSystem
+import com.osesantos.bobiverse.data.resourceOrder
+import java.time.Instant
+import kotlin.math.ln
+
+@Composable
+fun SystemScreen(state: SystemState, snap: Snapshot, now: Instant, onBack: () -> Unit) {
+    val sys = state.system
+    var pick by rememberSaveable(state.star) { mutableStateOf(0) }
+    Column(Modifier.fillMaxSize().testTag("system")) {
+        Row(Modifier.padding(vertical = 6.dp)) {
+            Text("‹ STARMAP", Modifier.clickable(onClick = onBack).padding(end = 12.dp), style = Mono.copy(color = Pal.Primary, fontWeight = FontWeight.Bold))
+            Text("SYSTEM · ${state.star}" + (sys?.spectral?.takeIf { it.isNotEmpty() }?.let { " · $it-type" } ?: ""), style = Mono.copy(fontWeight = FontWeight.Bold))
+        }
+        when {
+            state.loading -> Text("◐ reading ${state.star}…", style = Mono.copy(color = Pal.Muted))
+            sys == null -> Text("✘ ${state.error.ifEmpty { "no data" }}", style = Mono.copy(color = Pal.Red))
+            else -> {
+                val i = pick.coerceIn(0, (sys.bodies.size - 1).coerceAtLeast(0))
+                Orrery(sys, i, snap)
+                LazyRow(Modifier.padding(vertical = 6.dp)) {
+                    items(sys.bodies.size) { j ->
+                        val b = sys.bodies[j]
+                        Text(
+                            short(b), Modifier.padding(end = 6.dp).border(1.dp, if (j == i) Pal.Primary else Pal.Border, RoundedCornerShape(4.dp))
+                                .clickable { pick = j }.padding(horizontal = 8.dp, vertical = 4.dp).testTag("body-${b.designation}"),
+                            style = Mono.copy(color = if (j == i) Pal.Primary else Pal.Fg, fontSize = 12.sp),
+                        )
+                    }
+                }
+                LazyColumn(Modifier.weight(1f)) {
+                    item { sys.bodies.getOrNull(i)?.let { BodyPanel(it, state.details[it.designation], it.designation in state.reading, snap) } }
+                    item { SystemPanel(sys) }
+                }
+            }
+        }
+    }
+}
+
+private fun short(b: Body) = b.designation.substringAfterLast('-').let { if (b.kind == BodyKind.BELT) "BELT-$it" else it }
+
+/** The system on one log-scaled line: habitable zone, bodies, the selected one ringed, ▲ where replicants are. */
+@Composable
+private fun Orrery(sys: StarSystem, selected: Int, snap: Snapshot) {
+    val maxAu = (sys.bodies.maxOfOrNull { maxOf(it.au, it.auOuter) } ?: 1.0).coerceAtLeast(1.0)
+    val here = snap.replicants.flatMap { r -> listOf(r.location) + r.devices.map { it.location } }.toSet()
+    Canvas(Modifier.fillMaxWidth().height(56.dp).testTag("orrery")) {
+        val left = 24f
+        val w = size.width - left - 12f
+        fun x(au: Double) = left + w * (ln(1 + au * 50) / ln(1 + maxAu * 50)).toFloat()
+        val mid = size.height / 2
+        if (sys.habOuter > 0) drawRect(Pal.Green.copy(alpha = 0.15f), Offset(x(sys.habInner), mid - 14), Size(x(sys.habOuter) - x(sys.habInner), 28f))
+        drawLine(Pal.Border, Offset(left, mid), Offset(size.width - 8f, mid), 2f)
+        drawCircle(Pal.Primary, 9f, Offset(10f, mid))
+        sys.bodies.forEachIndexed { j, b ->
+            val c = Offset(x(b.au), mid)
+            when (b.kind) {
+                BodyKind.BELT -> drawLine(Pal.Muted, c, Offset(x(b.auOuter), mid), 8f)
+                else -> drawCircle(if (b.habitable) Pal.Green else Pal.Fg, if (b.kind == BodyKind.PLANET) 5f else 3f, c)
+            }
+            if (j == selected) drawCircle(Pal.Primary, 11f, c, style = androidx.compose.ui.graphics.drawscope.Stroke(2f))
+            if (b.designation in here) drawCircle(Pal.Blue, 3f, c + Offset(0f, -16f))
+        }
+    }
+}
+
+@Composable
+private fun BodyPanel(b: Body, d: BodyDetails?, reading: Boolean, snap: Snapshot) = HudPanel(b.kind.name, focused = true) {
+    Text(b.designation + if (b.name.isNotEmpty()) "  ${b.name}" else "", style = Mono.copy(color = Pal.Primary, fontWeight = FontWeight.Bold))
+    Fact("type", b.type + " · " + (if (b.kind == BodyKind.BELT) "%.2f–%.2f AU".format(b.au, b.auOuter) else "%.2f AU".format(b.au)))
+    if (b.kind == BodyKind.PLANET) {
+        Fact("habitable", if (b.habitable) "yes" else "no", if (b.habitable) Pal.Green else Pal.Fg)
+        Fact("scanned", if (b.scanned) "✓" else "✘", if (b.scanned) Pal.Green else Pal.Muted)
+        Fact("moons", b.moons.toString())
+    }
+    if (b.density.isNotEmpty()) Fact("density", b.density)
+    // One resource list: the body's scarcity once read, the system scan's levels until then, in the same place.
+    val levels = d?.scarcity?.takeIf { it.isNotEmpty() } ?: b.resources
+    if (levels.isNotEmpty()) {
+        Text(if (d?.scarcity?.isNotEmpty() == true) "resources · scarce → rich" else "resources", Modifier.padding(top = 6.dp), style = Mono.copy(color = Pal.Muted))
+        levels.forEach { (r, level) -> LevelRow(r, level) }
+    }
+    if (d == null && reading && levels.isEmpty()) Text("◐ reading details…", style = Mono.copy(color = Pal.Muted))
+    d?.let { det ->
+        if (det.facts.isNotEmpty()) Spacer(Modifier.height(6.dp))
+        det.facts.forEach { (k, v) -> Fact(k, v) }
+        if (det.lifeStage.isNotEmpty()) Fact("life", det.lifeStage)
+        if (det.tags.isNotEmpty()) Fact("tags", det.tags.joinToString(", "))
+        if (det.moons.isNotEmpty()) Fact("moons", det.moons.joinToString(", "))
+        if (det.sites.isNotEmpty()) Text("sites · left", Modifier.padding(top = 6.dp), style = Mono.copy(color = Pal.Muted))
+        det.sites.forEach { site ->
+            Text(site.code + if (site.kind.isNotEmpty()) " · ${site.kind}" else "", style = Mono.copy(fontSize = 12.sp))
+            site.resources.forEach { r ->
+                Row {
+                    Text(r.resource, Modifier.width(100.dp), style = Mono.copy(color = Pal.Muted))
+                    r.left?.let { left ->
+                        val n = kotlin.math.ceil(left * 5).toInt().coerceIn(0, 5)
+                        Text("▰".repeat(n), style = Mono.copy(color = Pal.level(left)))
+                        Text("▱".repeat(5 - n) + " ", style = Mono.copy(color = Pal.Muted))
+                    }
+                    Text(r.amount, style = Mono.copy(color = Pal.Muted))
+                }
+            }
+        }
+        if (det.mission.isNotEmpty()) Fact("event", "★ ${det.mission}", Pal.Primary)
+        if (det.devices.isNotEmpty()) Spacer(Modifier.height(6.dp))
+        det.devices.forEachIndexed { i, dev -> Fact(if (i == 0) "here" else "", "${dev.type} ${dev.code} · ${dev.status}") }
+        val stock = snap.localInventory[b.designation].orEmpty().ifEmpty { det.stock }.filterValues { it > 0 }
+        if (stock.isNotEmpty()) Fact("stock", resourceOrder(stock.keys).joinToString(" · ") { "$it ${stock[it]}" })
+    }
+}
+
+private val LEVELS = listOf("scarce", "low", "moderate", "high", "rich")
+
+@Composable
+private fun LevelRow(resource: String, level: String) = Row {
+    Text(resource, Modifier.width(100.dp), style = Mono.copy(color = Pal.Muted))
+    val n = LEVELS.indexOf(level) + 1
+    if (n > 0) {
+        Text("▰".repeat(n), style = Mono.copy(color = Pal.level(n / 5.0)))
+        Text("▱".repeat(5 - n) + " ", style = Mono.copy(color = Pal.Muted))
+    }
+    Text(level, style = Mono.copy(color = Pal.Muted))
+}
+
+@Composable
+private fun SystemPanel(sys: StarSystem) = HudPanel("SYSTEM") {
+    Fact("star", listOf(sys.spectral.takeIf { it.isNotEmpty() }?.let { "$it-type" }, sys.tempK.takeIf { it > 0 }?.let { "$it K" }).filterNotNull().joinToString(" · ").ifEmpty { "—" })
+    if (sys.habOuter > 0) Fact("habitable", "%.2f–%.2f AU".format(sys.habInner, sys.habOuter))
+    Fact("system", if (sys.scanned) "✓ scanned" else "✘ not scanned", if (sys.scanned) Pal.Green else Pal.Orange)
+    Fact("planets", sys.bodies.count { it.kind == BodyKind.PLANET }.toString() + " (${sys.bodies.count { it.kind == BodyKind.PLANET && it.scanned }} surveyed)")
+    if (sys.entryPoint.isNotEmpty()) Fact("entry point", sys.entryPoint)
+    Fact("life", if (sys.life) "detected" else "none detected")
+    Fact("mining", "+%.0f%% bonus".format(sys.miningBonus))
+    if (sys.events.isNotEmpty()) Fact("events", sys.events.joinToString(", "), Pal.Primary)
+}

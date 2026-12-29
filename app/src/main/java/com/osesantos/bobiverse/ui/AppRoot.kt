@@ -1,0 +1,156 @@
+package com.osesantos.bobiverse.ui
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.osesantos.bobiverse.data.AlertKind
+import kotlinx.coroutines.delay
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+
+enum class Station(val label: String) { BRIDGE("BRIDGE"), FLEET("FLEET"), STARMAP("STARMAP"), COMMS("COMMS") }
+
+/** The clock the screens animate by: ticks every second while shown. */
+@Composable
+fun rememberNow(): Instant = produceState(Instant.now()) {
+    while (true) {
+        delay(1_000)
+        value = Instant.now()
+    }
+}.value
+
+@Composable
+fun AppRoot(state: UiState, vm: MainViewModel, now: Instant = rememberNow()) {
+    Box(Modifier.fillMaxSize().background(Pal.Bg).safeDrawingPadding()) {
+        if (!state.hasToken) {
+            TokenScreen(state, vm::saveToken)
+            return@Box
+        }
+        var station by rememberSaveable { mutableStateOf(Station.BRIDGE) }
+        Column(Modifier.fillMaxSize()) {
+            TitleBar(state, now)
+            Box(Modifier.weight(1f).padding(horizontal = 10.dp)) {
+                val sys = state.system
+                if (sys != null) {
+                    BackHandler(onBack = vm::closeSystem)
+                    SystemScreen(sys, state.snapshot, now, vm::closeSystem)
+                } else when (station) {
+                    Station.BRIDGE -> BridgeScreen(state, now, vm::signOut)
+                    Station.FLEET -> FleetScreen(state.snapshot, now)
+                    Station.STARMAP -> StarmapScreen(state.snapshot, now, vm::openSystem)
+                    Station.COMMS -> CommsScreen(state.snapshot)
+                }
+            }
+            StationBar(station) {
+                station = it
+                vm.closeSystem()
+            }
+        }
+        state.banner?.let { a ->
+            Row(
+                Modifier.align(Alignment.TopCenter).padding(top = 40.dp, start = 12.dp, end = 12.dp).fillMaxWidth()
+                    .background(Pal.Panel, RoundedCornerShape(8.dp)).border(1.dp, kindColor(a.kind), RoundedCornerShape(8.dp))
+                    .clickable(onClick = vm::dismissBanner).padding(12.dp).testTag("banner"),
+            ) {
+                Text("⚠ ${a.kind.label.uppercase()}  ", style = Mono.copy(color = kindColor(a.kind), fontWeight = FontWeight.Bold))
+                Text(a.text, style = Mono)
+            }
+        }
+    }
+}
+
+fun kindColor(k: AlertKind) = when (k) {
+    AlertKind.IMPACT, AlertKind.DEVICE -> Pal.Red
+    AlertKind.DEPLETED -> Pal.Orange
+    AlertKind.MISSION -> Pal.Primary
+    AlertKind.ARRIVED -> Pal.Blue
+    AlertKind.MESSAGE -> Pal.Purple
+}
+
+@Composable
+private fun TitleBar(state: UiState, now: Instant) {
+    val sync = state.snapshot.sync
+    val stardate = "%d.%03d · %s".format(now.atZone(ZoneId.systemDefault()).year, now.atZone(ZoneId.systemDefault()).dayOfYear, DateTimeFormatter.ofPattern("HH:mm:ss").withZone(ZoneId.systemDefault()).format(now))
+    Row(Modifier.fillMaxWidth().background(Pal.Panel).padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text("⬢ BOB-NET", style = Mono.copy(color = Pal.Primary, fontWeight = FontWeight.Bold))
+        Spacer(Modifier.weight(1f))
+        Text(stardate, style = Mono.copy(color = Pal.Muted, fontSize = 11.sp))
+        Spacer(Modifier.padding(horizontal = 6.dp))
+        val (glyph, color) = when {
+            sync.rateLimited -> "◌ PAUSED" to Pal.Orange
+            sync.connected -> "◉ LINK" to Pal.Green
+            else -> "◎ LINK" to Pal.Red
+        }
+        Text(glyph, style = Mono.copy(color = color, fontSize = 11.sp))
+        if (state.alerts.isNotEmpty()) Text("  ⚠ ${state.alerts.size}", style = Mono.copy(color = Pal.Red, fontSize = 11.sp))
+    }
+}
+
+@Composable
+private fun StationBar(current: Station, onPick: (Station) -> Unit) {
+    Row(Modifier.fillMaxWidth().background(Pal.Panel).padding(vertical = 6.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
+        Station.entries.forEachIndexed { i, s ->
+            val on = s == current
+            Text(
+                "${i + 1} ${s.label}",
+                Modifier.clickable { onPick(s) }.padding(horizontal = 6.dp, vertical = 8.dp).testTag("tab-${s.name}"),
+                style = Mono.copy(color = if (on) Pal.Bg else Pal.Muted, fontWeight = if (on) FontWeight.Bold else FontWeight.Normal, fontSize = 12.sp)
+                    .let { if (on) it.copy(background = Pal.Primary) else it },
+            )
+        }
+    }
+}
+
+@Composable
+private fun TokenScreen(state: UiState, onSave: (String) -> Unit) {
+    var token by remember { mutableStateOf("") }
+    Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.Center) {
+        Text("⬢ BOB-NET COMMAND", style = Mono.copy(color = Pal.Primary, fontSize = 20.sp, fontWeight = FontWeight.Bold))
+        Spacer(Modifier.height(8.dp))
+        Text("Paste your Replicant Space API key. It is encrypted with a key held by the Android Keystore and never leaves this phone except to talk to the game.", style = Mono.copy(color = Pal.Muted))
+        Spacer(Modifier.height(16.dp))
+        OutlinedTextField(
+            token, { token = it }, Modifier.fillMaxWidth().testTag("token"), singleLine = true,
+            label = { Text("API key", style = Mono.copy(color = Pal.Muted)) }, visualTransformation = PasswordVisualTransformation(), textStyle = Mono,
+            colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = Pal.Primary, unfocusedBorderColor = Pal.Border, cursorColor = Pal.Primary),
+        )
+        if (state.tokenError.isNotEmpty()) Text("✘ ${state.tokenError}", Modifier.padding(top = 8.dp), style = Mono.copy(color = Pal.Red))
+        Spacer(Modifier.height(16.dp))
+        Button(
+            onClick = { onSave(token) }, enabled = token.isNotBlank() && !state.checking,
+            colors = ButtonDefaults.buttonColors(containerColor = Pal.Primary, contentColor = Pal.Bg),
+        ) { Text(if (state.checking) "◐ checking…" else "Connect", style = Mono.copy(color = Pal.Bg, fontWeight = FontWeight.Bold)) }
+    }
+}

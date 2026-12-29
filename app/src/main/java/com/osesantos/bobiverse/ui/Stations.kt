@@ -1,0 +1,197 @@
+package com.osesantos.bobiverse.ui
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.osesantos.bobiverse.data.Activity
+import com.osesantos.bobiverse.data.Device
+import com.osesantos.bobiverse.data.Replicant
+import com.osesantos.bobiverse.data.Snapshot
+import com.osesantos.bobiverse.data.Task
+import com.osesantos.bobiverse.data.duration
+import com.osesantos.bobiverse.data.resourceOrder
+import java.time.Duration
+import java.time.Instant
+
+fun activityColor(a: Activity) = when (a) {
+    Activity.TRAVELING -> Pal.Blue
+    Activity.MINING -> Pal.Green
+    Activity.PRINTING -> Pal.Primary
+    Activity.SCANNING -> Pal.Aqua
+    Activity.REPAIRING -> Pal.Orange
+    Activity.IDLE -> Pal.Muted
+}
+
+/** "travel → KENUEL  T-02:17" with a progress bar, as bobctl's task cell. */
+@Composable
+fun TaskLine(task: Task?, now: Instant) {
+    if (task == null) return
+    val left = Duration.between(now, task.end).seconds.coerceAtLeast(0)
+    Column(Modifier.padding(top = 4.dp)) {
+        Text("${task.label}  T-%02d:%02d".format(left / 60, left % 60), style = Mono.copy(color = Pal.Blue, fontSize = 12.sp))
+        LinearProgressIndicator(
+            progress = { task.progress(now).toFloat() }, Modifier.fillMaxWidth().padding(top = 2.dp),
+            color = Pal.Blue, trackColor = Pal.Panel, drawStopIndicator = {},
+        )
+    }
+}
+
+fun ago(now: Instant, t: Instant?): String = t?.let { duration(Duration.between(it, now).seconds.coerceAtLeast(0)) }.orEmpty()
+
+@Composable
+fun BridgeScreen(state: UiState, now: Instant, onSignOut: () -> Unit) {
+    val s = state.snapshot
+    LazyColumn(Modifier.fillMaxSize().testTag("bridge")) {
+        item {
+            HudPanel("VESSELS", focused = true) {
+                if (s.replicants.isEmpty()) Text("◐ waiting for the first sync…", style = Mono.copy(color = Pal.Muted))
+                s.replicants.forEach { r -> VesselCard(r, s, now) }
+            }
+        }
+        item {
+            HudPanel("ALERTS") {
+                if (state.alerts.isEmpty()) Text("✓ all quiet", style = Mono.copy(color = Pal.Green))
+                state.alerts.take(12).forEach { a ->
+                    Row(Modifier.padding(vertical = 2.dp)) {
+                        Text("⚠ %-8s ".format(a.kind.label), style = Mono.copy(color = kindColor(a.kind)))
+                        Text(a.text, style = Mono, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    }
+                }
+            }
+        }
+        item {
+            HudPanel("STOCK") {
+                if (s.inventory.isEmpty()) Text("—", style = Mono.copy(color = Pal.Muted))
+                resourceOrder(s.inventory.keys).forEach { Fact(it, s.inventory[it].toString()) }
+            }
+        }
+        item {
+            HudPanel("LINK") {
+                Fact("status", if (s.sync.connected) "✓ connected" else "✘ ${s.sync.lastError.ifEmpty { "offline" }}", if (s.sync.connected) Pal.Green else Pal.Red)
+                Fact("api calls", s.sync.apiCalls.toString())
+                Fact("cache hits", s.sync.cacheHits.toString())
+                Text("sign out", Modifier.padding(top = 8.dp).clickable(onClick = onSignOut), style = Mono.copy(color = Pal.Muted))
+            }
+        }
+    }
+}
+
+@Composable
+private fun VesselCard(r: Replicant, s: Snapshot, now: Instant) = Column(Modifier.padding(vertical = 4.dp)) {
+    Row {
+        Text("▲ ", style = Mono.copy(color = Pal.Blue))
+        Text(r.name, style = Mono.copy(fontWeight = FontWeight.Bold))
+        Spacer(Modifier.weight(1f))
+        Text("${r.activity.glyph} ${r.activity.word}", style = Mono.copy(color = activityColor(r.activity)))
+    }
+    val where = when {
+        r.star.isEmpty() && r.from.isNotEmpty() -> "surging ${r.from} → ${r.destination}"
+        else -> listOf(r.star, r.location).filter { it.isNotEmpty() }.joinToString(" · ")
+    }
+    Fact("where", where.ifEmpty { "—" })
+    Row(Modifier.padding(vertical = 1.dp)) {
+        Text("hull", Modifier.width(100.dp), style = Mono.copy(color = Pal.Muted))
+        Gauge(r.hull, 8)
+    }
+    Fact("devices", r.devices.size.toString())
+    s.localInventory[r.location]?.takeIf { it.isNotEmpty() }?.let { st ->
+        Fact("stock here", resourceOrder(st.keys).joinToString(" · ") { "$it ${st[it]}" })
+    }
+    TaskLine(r.task, now)
+}
+
+@Composable
+fun FleetScreen(s: Snapshot, now: Instant) {
+    var open by rememberSaveable { mutableStateOf(s.replicants.firstOrNull()?.code.orEmpty()) }
+    LazyColumn(Modifier.fillMaxSize().testTag("fleet")) {
+        s.replicants.forEach { r ->
+            item(r.code) {
+                HudPanel("${r.name.uppercase()} · ${r.code}", Modifier.clickable { open = if (open == r.code) "" else r.code }, focused = open == r.code) {
+                    Row {
+                        Text("${r.activity.glyph} ${r.activity.word}", style = Mono.copy(color = activityColor(r.activity)))
+                        Spacer(Modifier.weight(1f))
+                        Gauge(r.hull)
+                    }
+                    if (open == r.code) r.devices.forEach { d -> DeviceRow(d, now) }
+                    else Text("${r.devices.size} devices · tap to open", style = Mono.copy(color = Pal.Muted, fontSize = 11.sp))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun DeviceRow(d: Device, now: Instant) = Column(Modifier.fillMaxWidth().padding(vertical = 5.dp).testTag("device-${d.code}")) {
+    Row {
+        Text("${d.activity.glyph} ", style = Mono.copy(color = activityColor(d.activity)))
+        Text(d.code, style = Mono.copy(fontWeight = FontWeight.Bold))
+        Text("  ${d.type.replace('_', ' ')}", Modifier.weight(1f), style = Mono, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        if (d.host) Text("⬢ host", style = Mono.copy(color = Pal.Primary))
+    }
+    Row(Modifier.padding(start = 18.dp)) {
+        Text(d.location.ifEmpty { "—" }, Modifier.weight(1f), style = Mono.copy(color = Pal.Muted, fontSize = 12.sp))
+        Gauge(d.capacity)
+    }
+    val directive = when {
+        d.directiveName.isNotEmpty() -> d.directiveName
+        d.manager.isNotEmpty() -> "↳ ${d.manager}"
+        else -> d.directive
+    }
+    val extra = listOf(d.resource, directive, if (d.cargoCap > 0) "cargo ${d.cargoUsed}/${d.cargoCap}" else "").filter { it.isNotEmpty() }
+    if (extra.isNotEmpty()) Text(extra.joinToString(" · "), Modifier.padding(start = 18.dp), style = Mono.copy(color = Pal.Aqua, fontSize = 12.sp))
+    Row(Modifier.padding(start = 18.dp)) { TaskLine(d.task, now) }
+}
+
+@Composable
+fun CommsScreen(s: Snapshot) {
+    var open by rememberSaveable { mutableStateOf("") }
+    val now = rememberNow()
+    LazyColumn(Modifier.fillMaxSize().testTag("comms")) {
+        item { Text("${s.events.size} recent events · tap for details", Modifier.padding(vertical = 6.dp), style = Mono.copy(color = Pal.Muted, fontSize = 11.sp)) }
+        items(s.events, key = { it.id }) { e ->
+            Column(Modifier.fillMaxWidth().clickable { open = if (open == e.id) "" else e.id }.padding(vertical = 6.dp)) {
+                Row {
+                    Text("%4s ".format(ago(now, e.createdAt)), style = Mono.copy(color = Pal.Muted, fontSize = 12.sp))
+                    Text("● ", style = Mono.copy(color = categoryColor(e.category)))
+                    Text(e.name, style = Mono.copy(color = categoryColor(e.category), fontSize = 12.sp))
+                    Spacer(Modifier.weight(1f))
+                    Text(e.deviceCode, style = Mono.copy(color = Pal.Muted, fontSize = 12.sp))
+                }
+                Text(e.summary, Modifier.padding(start = 40.dp), style = Mono)
+                if (open == e.id) HudPanel("TRANSMISSION", focused = true) {
+                    e.fields.forEach { (k, v) -> Fact(k, v) }
+                    if (e.detail.isNotEmpty()) Text(e.detail, Modifier.padding(top = 6.dp), style = Mono)
+                }
+            }
+        }
+    }
+}
+
+fun categoryColor(c: String) = when (c) {
+    "mining" -> Pal.Green
+    "travel" -> Pal.Blue
+    "message", "messages" -> Pal.Purple
+    "system", "diversion" -> Pal.Red
+    "scan", "survey" -> Pal.Aqua
+    else -> Pal.Primary
+}
