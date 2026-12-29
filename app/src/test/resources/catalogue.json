@@ -1,0 +1,575 @@
+{
+ "ami.adopted": {
+  "devices": [
+   {
+    "device_code": "A1B2C3D4",
+    "device_type": "mining_drone"
+   },
+   {
+    "device_code": "E5F60718",
+    "device_type": "mining_drone"
+   }
+  ]
+ },
+ "ami.assembling": {
+  "assembling_count": 6,
+  "destination": "SOL-4"
+ },
+ "ami.launched": {
+  "devices_deployed": 4,
+  "directive_status": "active",
+  "evaluated": true
+ },
+ "ami.released": {
+  "devices": [
+   {
+    "device_code": "A1B2C3D4",
+    "device_type": "mining_drone"
+   }
+  ]
+ },
+ "ami.withdrawn": {
+  "devices_recalled": 4,
+  "directive_paused": true
+ },
+ "blueprint.unlocked": {
+  "components": null,
+  "description": "The FTL relay is a heavy rack-like device built from stacked circuit planes, ceramic...",
+  "device_type": "ftl_relay",
+  "print_time": 600,
+  "requires_autofactory": false,
+  "resources": {
+   "carbon": 20,
+   "conductive": 120,
+   "rares": 40,
+   "silicates": 100,
+   "structural": 80,
+   "volatiles": 10
+  },
+  "short_description": "Chunky FTL network hardware for interstellar remote control.",
+  "source": "achievement"
+ },
+ "bobnet.new": {
+  "channel": "general",
+  "current_star": "SOL",
+  "id": 4821,
+  "message": "Anyone found rares in this system?",
+  "replicant_code": "57F0F6C8",
+  "replicant_name": "Bob-1"
+ },
+ "device.attached": {
+  "target_code": "A1B2C3D4",
+  "target_type": "mining_drone"
+ },
+ "device.commented": {
+  "comment": "Great view from here!",
+  "location": "SOL-3",
+  "replicant_name": "Bob-1"
+ },
+ "device.compacting": {
+  "completes_at": "2026-08-06T15:22:00Z"
+ },
+ "device.decommissioned": {
+  "resources_recovered": {
+   "structural": 50
+  }
+ },
+ "device.deployed": {
+  "deployed_from_device_code": "7FE981A0"
+ },
+ "device.detached": {
+  "target_code": "A1B2C3D4",
+  "target_type": "mining_drone"
+ },
+ "device.discovered": {
+  "device_code": "A1B2C3D4",
+  "device_type": "guidance_chip"
+ },
+ "device.stowed": {
+  "stowed_in_device_code": "7FE981A0"
+ },
+ "device.unfurling": {
+  "completes_at": "2026-08-06T15:22:00Z"
+ },
+ "directive.cleared": {
+  "previous_directive": "mine_belt"
+ },
+ "directive.completed": {
+  "directive": "mine_belt"
+ },
+ "directive.paused": {
+  "directive": "mine_belt"
+ },
+ "directive.resumed": {
+  "directive": "mine_belt"
+ },
+ "directive.set": {
+  "configuration": {
+   "desired": 2000,
+   "resource": "structural"
+  },
+  "directive": "mine_belt"
+ },
+ "diversion.activated": {
+  "object_designation": "SOL-OBJ-3",
+  "size_class": "large"
+ },
+ "diversion.deactivated": {
+  "device_code": "A1B2C3D4"
+ },
+ "diversion.diverted": {
+  "object_designation": "SOL-OBJ-3",
+  "outcome": "diverted"
+ },
+ "diversion.impacted": {
+  "object_designation": "SOL-OBJ-3"
+ },
+ "event.completed": {
+  "consumed": {
+   "devices": [
+    {
+     "device_code": "A1B2C3D4",
+     "device_type": "mining_drone"
+    }
+   ],
+   "resources": {
+    "minerals": 500
+   }
+  },
+  "designation": "NUNKA-4-EVT-001",
+  "event_type": "mineral_shortage",
+  "location": "NUNKA-4",
+  "rewards": {
+   "civilisation_points": 1,
+   "resources": {
+    "volatiles": 150
+   },
+   "xp": 450
+  },
+  "tier": 1
+ },
+ "event.discovered": {
+  "criteria": [
+   {
+    "devices": [],
+    "name": "default",
+    "resources": {
+     "conductive": 100,
+     "structural": 200
+    }
+   }
+  ],
+  "description": "The colony is running low on building materials...",
+  "designation": "NUNKA-4-EVT-001",
+  "event_type": "mineral_shortage",
+  "location": "NUNKA-4",
+  "tier": 1,
+  "title": "Mineral Shortage"
+ },
+ "hub.activated": {
+  "location": "CHAMAKUY-4",
+  "star": "CHAMAKUY"
+ },
+ "hub.destroyed": {
+  "location": "CHAMAKUY-4",
+  "star": "CHAMAKUY"
+ },
+ "hub.maintained": {
+  "capacity": 67.0,
+  "resources_consumed": {
+   "carbon": 25,
+   "structural": 50
+  }
+ },
+ "megastructure.contributed": {
+  "accepted_count": 2,
+  "contributed_devices": [
+   {
+    "device_code": "A1B2C3D4",
+    "device_type": "mining_drone"
+   },
+   {
+    "device_code": "E5F60718",
+    "device_type": "service_bot"
+   }
+  ],
+  "megastructure_designation": "DATACENTRE-001"
+ },
+ "message.new": {
+  "body": "The civilisation at SOL-4 has received your assistance...",
+  "message_id": 4812,
+  "message_type": "achievement",
+  "title": "Event completed: Mineral Shortage"
+ },
+ "mining.relocated": {
+  "location": "SOL-BELT-1",
+  "new_site": "SOL-BELT-1-SITE-3",
+  "old_site": "SOL-BELT-1-SITE-0",
+  "resource_type": "structural"
+ },
+ "mining.stopped": {
+  "location": "SOL-BELT-1",
+  "quantity_mined": 340,
+  "resource_type": "structural"
+ },
+ "multiplayer.replicant_entered": {
+  "replicant_code": "57F0F6C8",
+  "replicant_name": "Bob-1"
+ },
+ "multiplayer.replicant_left": {
+  "replicant_code": "57F0F6C8",
+  "replicant_name": "Bob-1"
+ },
+ "prospect.completed": {
+  "origin": "SOL",
+  "stars": [
+   "CHAMAKUY",
+   "NERIDA",
+   "VOSSK"
+  ],
+  "stars_generated": 3
+ },
+ "relay.activated": {
+  "location": "CHAMAKUY-BELT-1",
+  "star": "CHAMAKUY"
+ },
+ "replicant.transferred": {
+  "new_host": "A1B2C3D4",
+  "old_host": "7FE981A0"
+ },
+ "salvage.depleted": {
+  "site": "SOL-4-SAL-1"
+ },
+ "salvage.discovered": {
+  "designation": "SOL-4-SAL-1",
+  "location": "SOL-4",
+  "name": "Wrecked Relay",
+  "resources": {
+   "structural": 80,
+   "volatiles": 120
+  },
+  "salvage_type": "wrecked_relay"
+ },
+ "scan.completed": {
+  "report": {
+   "belt": {
+    "density": "moderate",
+    "designation": "NUNKA-BELT-1",
+    "resource_sites": [
+     {
+      "designation": "NUNKA-BELT-1-SITE-17",
+      "name": "NUNKA-BELT-1 Site 17",
+      "resources": {
+       "carbon": {
+        "availability": "high",
+        "depletion_pct": 100,
+        "original": 20,
+        "remaining": 0
+       },
+       "structural": {
+        "availability": "moderate",
+        "depletion_pct": 0,
+        "original": 57,
+        "remaining": 57
+       }
+      },
+      "site_index": 17,
+      "tracked_by": "00AC58D1"
+     }
+    ]
+   }
+  },
+  "scan_target": "NUNKA-BELT-1",
+  "scan_type": "belt"
+ },
+ "search.completed": {
+  "report": {
+   "resources": {
+    "carbon": 190,
+    "conductive": 63,
+    "rares": 27,
+    "silicates": 158,
+    "structural": 949,
+    "volatiles": 21
+   },
+   "site": "NUNKA-BELT-1-SITE-2"
+  },
+  "search_target": "NUNKA-BELT-1",
+  "search_type": "belt"
+ },
+ "search.started": {
+  "completes_at": "2026-07-20T14:02:00Z",
+  "eta_seconds": 30,
+  "search_target": "SOL-BELT-1",
+  "search_type": "belt"
+ },
+ "simulation.abandoned": {
+  "scenario_code": "mining_rush",
+  "simulation_id": 17
+ },
+ "simulation.completed": {
+  "devices_printed": 4,
+  "resources_mined": 1200,
+  "scenario_code": "asteroid_strike",
+  "score_seconds": 842,
+  "simulation_id": 17
+ },
+ "simulation.expired": {
+  "scenario_code": "mining_rush",
+  "simulation_id": 17
+ },
+ "simulation.started": {
+  "scenario_code": "mining_rush",
+  "simulation_id": 17,
+  "starting_star": "VIRTSOL"
+ },
+ "site.depleted": {
+  "site": "SOL-BELT-1-SITE-12"
+ },
+ "story.awakened": {
+  "host_device_code": "7FE981A0",
+  "new_replicant_code": "8AFE4482",
+  "new_replicant_name": "Bob-2"
+ },
+ "story.hint": {
+  "designation": "SOL-4-SAL-1",
+  "hint": "salvage_site",
+  "planet": "SOL-4"
+ },
+ "system.body_renamed": {
+  "body_type": "planet",
+  "designation": "CHAMAKUY-4",
+  "new_name": "New Eden"
+ },
+ "system.devices_halted": {
+  "devices_halted": 12,
+  "star": "CHAMAKUY"
+ },
+ "system.entry_point_set": {
+  "entry_point": "CHAMAKUY-4-L4",
+  "star": "CHAMAKUY"
+ },
+ "system.impact_warning": {
+  "destination": "SOL-4",
+  "device_codes": [
+   "A1B2C3D4",
+   "E5F60718"
+  ],
+  "impact_eta": "2026-08-26T09:30:00Z"
+ },
+ "system.object_diverted": {
+  "impact_target": "SOL-4",
+  "mass_class": "large",
+  "object_designation": "SOL-OBJ-2",
+  "outcome": "diverted"
+ },
+ "system.object_off_target": {
+  "impact_target": "SOL-4",
+  "mass_class": "large",
+  "new_status": "off_target",
+  "object_designation": "SOL-OBJ-2"
+ },
+ "teleport.completed": {
+  "destination_star": "CHAMAKUY",
+  "new_host_code": "7FE981A0"
+ },
+ "teleport.failed": {
+  "reason": "target matrix missing",
+  "target_matrix_code": "8AFE4482"
+ },
+ "teleport.started": {
+  "destination_star": "CHAMAKUY",
+  "source_star": "SOL",
+  "target_matrix_code": "8AFE4482"
+ },
+ "terraform.status": {
+  "anomaly": null,
+  "asteroids": [],
+  "attributes": {
+   "biosphere": {
+    "delta": 0.0,
+    "value": 0.0
+   },
+   "hydrosphere": {
+    "delta": 0.0,
+    "value": 0.0
+   },
+   "oxygen": {
+    "delta": 0.0015,
+    "value": 18.2
+   },
+   "pressure": {
+    "delta": 0.0001,
+    "value": 0.85
+   },
+   "tectonic": {
+    "delta": 0.0,
+    "value": 0.3
+   },
+   "temperature": {
+    "delta": -0.0032,
+    "value": 310.5
+   },
+   "toxicity": {
+    "delta": -0.001,
+    "value": 12.0
+   }
+  },
+  "body": "CHAMAKUY-4",
+  "effects": {
+   "cascade": [
+    {
+     "attribute": "toxicity",
+     "direction": "decrease",
+     "strength": "weak"
+    }
+   ],
+   "devices": {
+    "A1B2C3D4": {
+     "device_type": "atmospheric_regulator",
+     "effects": [
+      {
+       "attribute": "oxygen",
+       "direction": "increase",
+       "strength": "moderate"
+      }
+     ]
+    }
+   },
+   "equilibrium": [
+    {
+     "attribute": "temperature",
+     "direction": "decrease",
+     "strength": "weak"
+    }
+   ]
+  },
+  "projections": {
+   "oxygen": {
+    "+12": 18.22,
+    "+24": 18.24,
+    "+6": 18.21
+   },
+   "temperature": {
+    "+12": 310.46,
+    "+24": 310.42,
+    "+6": 310.48
+   }
+  },
+  "warnings": [
+   "temperature approaching Boil-Off threshold (373)"
+  ]
+ },
+ "trade.completed": {
+  "criteria_paid": {
+   "devices": [
+    {
+     "device_code": "E5F60718",
+     "device_type": "belt_surveyor"
+    }
+   ],
+   "resources": {
+    "volatiles": 100
+   }
+  },
+  "remaining_stock": 9,
+  "rewards_received": {
+   "devices": [
+    {
+     "device_code": "A1B2C3D4",
+     "device_type": "mining_drone"
+    }
+   ],
+   "resources": {
+    "structural": 200
+   }
+  },
+  "role": "buyer",
+  "trade_code": "TRD-007C22",
+  "trade_name": "Structural for Volatiles"
+ },
+ "trade.created": {
+  "escrowed": {
+   "devices": [
+    {
+     "device_code": "A1B2C3D4",
+     "device_type": "mining_drone"
+    }
+   ],
+   "resources": {
+    "structural": 2000
+   }
+  },
+  "name": "Structural for Volatiles",
+  "stock": 10,
+  "trade_code": "TRD-007C22"
+ },
+ "trade.deleted": {
+  "name": "Structural for Volatiles",
+  "released": {
+   "devices": [],
+   "resources": {
+    "structural": 600
+   }
+  },
+  "remaining_stock": 3,
+  "trade_code": "TRD-007C22"
+ },
+ "transport.collected": {
+  "cargo_after": 250,
+  "cargo_capacity": 500,
+  "resources": {
+   "structural": 200,
+   "volatiles": 50
+  },
+  "total": 250
+ },
+ "transport.delivered": {
+  "cargo_after": 0,
+  "cargo_capacity": 500,
+  "resources": {
+   "structural": 200
+  },
+  "total": 200
+ },
+ "travel.arrived": {
+  "attached_devices": [
+   "8879C667"
+  ],
+  "destination": "OCRUX-BELT-1",
+  "origin": "OCRUX-5",
+  "recalling": false,
+  "travel_type": "cruise"
+ },
+ "triangulation.complete": {
+  "direction": [
+   0.4,
+   0.9,
+   0.0
+  ],
+  "signature": "a3f7c2e8b1d94f06",
+  "target": [
+   5000,
+   14000,
+   100
+  ]
+ },
+ "triangulation.failed": {
+  "reason": "signature_not_found",
+  "signature": "a3f7c2e8b1d94f06",
+  "target": [
+   5000,
+   14000,
+   100
+  ]
+ },
+ "triangulation.started": {
+  "completes_at": "2026-08-05T13:30:00Z",
+  "signature": "a3f7c2e8b1d94f06",
+  "target": [
+   5000,
+   14000,
+   100
+  ]
+ }
+}

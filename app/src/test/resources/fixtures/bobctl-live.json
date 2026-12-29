@@ -1,0 +1,176 @@
+{
+ "/v1/accounts/me": {
+  "email": "bob@example.com",
+  "name": "Bob",
+  "replicants": [
+   {
+    "replicant_code": "57F0F6C8",
+    "name": "bob-1",
+    "current_star": "SOL"
+   }
+  ],
+  "new_field": true
+ },
+ "/v1/replicants/57F0F6C8": {
+  "replicant_code": "57F0F6C8",
+  "name": "bob-1",
+  "location": "SOL-OORT",
+  "hosted_device_code": "F54FA154",
+  "travel": {
+   "destination": "SOL-BELT-1",
+   "departed_at": "2026-12-28T12:00:00+00:00",
+   "arrives_at": "2026-12-28T12:01:00+00:00"
+  }
+ },
+ "/v1/devices": {
+  "devices": [
+   {
+    "device_code": "F54FA154",
+    "device_type": "heaven_vessel",
+    "replicant_code": "57F0F6C8",
+    "location": "SOL-OORT",
+    "operational_capacity": 80,
+    "status": "travelling",
+    "features": [
+     "cruise",
+     "surge",
+     "stow"
+    ],
+    "stow_used": 2,
+    "stow_capacity": 6,
+    "travel": {
+     "destination": "SOL-BELT-1",
+     "departed_at": "2026-12-28T12:00:00+00:00",
+     "arrives_at": "2026-12-28T12:01:00+00:00"
+    }
+   },
+   {
+    "device_code": "A1B2C3D4",
+    "device_type": "mining_drone",
+    "replicant_code": "57F0F6C8",
+    "location": "SOL-BELT-1",
+    "mining": {
+     "resource_type": "carbon"
+    },
+    "available_commands": [
+     "retarget",
+     "deactivate"
+    ]
+   }
+  ]
+ },
+ "/v1/inventory": {
+  "locations": [
+   {
+    "location": "SOL-BELT-1",
+    "items": [
+     {
+      "resource_type": "carbon",
+      "quantity": 25
+     },
+     {
+      "resource_type": "structural",
+      "quantity": 100
+     }
+    ]
+   },
+   {
+    "location": "SOL-4",
+    "items": [
+     {
+      "resource_type": "carbon",
+      "quantity": 5
+     }
+    ]
+   }
+  ]
+ },
+ "/v1/events": {
+  "events": [
+   {
+    "id": "1-0",
+    "category": "mining",
+    "event": "mining.started",
+    "device_code": "A1B2C3D4",
+    "payload": {
+     "resource_type": "carbon",
+     "site": "SOL-BELT-1-SITE-3"
+    },
+    "created_at": "2026-12-28T11:00:00Z"
+   },
+   {
+    "id": "2-0",
+    "category": "travel",
+    "event": "travel.departed",
+    "device_code": "F54FA154",
+    "payload": {
+     "destination": "SOL-BELT-1"
+    },
+    "created_at": "2026-12-28T12:00:00.123456"
+   }
+  ]
+ },
+ "/v1/replicants/57F0F6C8/stars": {
+  "stars": [
+   {
+    "designation": "SOL",
+    "explored": false,
+    "position": {
+     "x": 0,
+     "y": 0,
+     "z": 0
+    }
+   },
+   {
+    "designation": "PORRAMA",
+    "explored": true,
+    "position": {
+     "x": 10,
+     "y": -5,
+     "z": 2
+    }
+   }
+  ]
+ },
+ "/v1/blueprints": {
+  "blueprints": [
+   {
+    "device_type": "survey_drone",
+    "print_time": 300,
+    "resources": {
+     "carbon": 10,
+     "conductive": 30
+    },
+    "features": [
+     "cruise",
+     "survey",
+     "stow"
+    ]
+   },
+   {
+    "device_type": "mining_drone",
+    "short_description": "Mines a belt.",
+    "print_time": 600,
+    "resources": {
+     "carbon": 25,
+     "structural": 100
+    },
+    "cargo_capacity": 0
+   }
+  ]
+ },
+ "/v1/tutorials": {
+  "tutorials": [
+   {
+    "name": "Exploration",
+    "order": 2,
+    "completed": false
+   },
+   {
+    "name": "Bootstrap",
+    "order": 1,
+    "completed": true
+   }
+  ]
+ }
+}

@@ -1,0 +1,205 @@
+package com.osesantos.bobiverse.data
+
+import kotlinx.serialization.json.JsonObject
+import java.time.Instant
+import java.time.ZoneId
+
+/**
+ * Builds the fleet snapshot from the API, the way bobctl's live feed does: every part that loads is kept,
+ * failed parts keep the last good data, and the first error is reported in [Sync].
+ */
+class Feed(
+    private val api: Api,
+    private val stars: StarMemory?,
+    private val zone: ZoneId = ZoneId.systemDefault(),
+) {
+    private val lastStar = mutableMapOf<String, String>()
+
+    var snapshot = Snapshot()
+        private set
+
+    suspend fun refresh(): Snapshot {
+        val errors = mutableListOf<String>()
+        fun keep(f: Fetched) = f.also { f.error?.let(errors::add) }.data.obj()
+
+        val me = keep(api.get("accounts/me", "/v1/accounts/me", ttlMs = Ttl.ME))
+        val devices = keep(api.get("devices", "/v1/devices", mapOf("limit" to "100"), Ttl.DEVICES)).objs("devices")
+        val byReplicant = devices.map(::deviceFrom).groupBy { it.second }
+
+        val replicants = me.objs("replicants").map { mr ->
+            val code = mr.str("replicant_code")
+            val r = keep(api.get("replicants/$code", "/v1/replicants/$code", ttlMs = Ttl.REPLICANT))
+            replicantFrom(mr, r, byReplicant[code].orEmpty().map { it.first }, origin(code, mr.str("current_star")))
+        }
+
+        val inventory = api.get("inventory", "/v1/inventory", ttlMs = Ttl.INVENTORY).also { f -> f.error?.let(errors::add) }
+        val local: Map<String, Map<String, Int>> = if (inventory.data == null) snapshot.localInventory else
+            inventory.data.obj().objs("locations").groupBy { it.str("location") }.mapValues { (_, ls) ->
+                ls.flatMap { it.objs("items") }.groupBy { it.str("resource_type") }.mapValues { (_, items) -> items.sumOf { i -> i.num("quantity")?.toInt() ?: 0 } }
+            }
+        val total = local.values.flatMap { it.entries }.groupBy { it.key }.mapValues { (_, es) -> es.sumOf { it.value } }
+
+        val rawEvents = keep(api.get("events", "/v1/events", mapOf("limit" to "50"), Ttl.EVENTS)).objs("events")
+        val events = rawEvents.map { eventFrom(it, zone) }.sortedByDescending { it.createdAt ?: Instant.MIN }
+        val withDigests = applyDigests(replicants, rawEvents).let { originFromEvents(it, events) }
+
+        var starList = snapshot.stars
+        me.objs("replicants").firstOrNull()?.str("replicant_code")?.let { code ->
+            val st = api.get("stars/$code", "/v1/replicants/$code/stars", mapOf("per_page" to "100"), Ttl.STARS)
+            st.error?.let(errors::add)
+            if (st.data != null || stars != null) {
+                val listed = st.data.obj().objs("stars").map {
+                    val pos = it.o("position")
+                    KnownStar(it.str("designation"), pos.numAnyCase("x") ?: 0.0, pos.numAnyCase("y") ?: 0.0, it.bool("explored"))
+                }
+                val all = remember(listed, scannedStars(rawEvents))
+                starList = project(all, withDigests.map { it.star }.toSet())
+            }
+        }
+
+        val failedHard = withDigests.isEmpty() && errors.isNotEmpty()
+        snapshot = Snapshot(
+            account = me.str("name").ifEmpty { snapshot.account },
+            replicants = if (failedHard) snapshot.replicants else withDigests,
+            inventory = total,
+            localInventory = local,
+            events = if (failedHard) snapshot.events else events,
+            stars = starList,
+            sync = Sync(
+                connected = errors.isEmpty(),
+                lastError = errors.firstOrNull().orEmpty(),
+                apiCalls = api.calls.get(),
+                cacheHits = api.hits.get(),
+                rateLimited = errors.any { "rate limited" in it },
+            ),
+        )
+        return snapshot
+    }
+
+    /** The last star each replicant was in. Mid-surge the API reports no star, so the one it left is the origin. */
+    @Synchronized
+    fun origin(code: String, star: String): String {
+        if (star.isNotEmpty()) {
+            lastStar[code] = star
+            return ""
+        }
+        return lastStar[code].orEmpty()
+    }
+
+    private fun remember(listed: List<KnownStar>, scanned: Set<String>): List<KnownStar> {
+        val marked = listed.map { if (it.designation in scanned) it.copy(explored = true) else it }
+        return stars?.merge(marked) ?: marked
+    }
+}
+
+/** A device and the replicant that owns it. */
+fun deviceFrom(d: JsonObject): Pair<Device, String> {
+    var activity = Activity.IDLE
+    var resource = ""
+    var task: Task? = null
+    when {
+        d["mining"] is JsonObject -> d.o("mining").let { activity = Activity.MINING; resource = it.str("resource_type") }
+        d["travel"] is JsonObject -> d.o("travel").let {
+            activity = Activity.TRAVELING
+            task = task("travel → " + it.str("destination"), it.str("departed_at").ifEmpty { it.str("started_at") }, it.str("arrives_at"))
+        }
+        d["printing"] is JsonObject -> d.o("printing").let { activity = Activity.PRINTING; task = task("print " + it.str("device_type"), it.str("started_at"), it.str("completes_at")) }
+        d["scan"] is JsonObject -> d.o("scan").let { activity = Activity.SCANNING; task = task("scan " + it.str("target"), it.str("started_at"), it.str("completes_at")) }
+        else -> statusActivity(d.str("status")).let { (a, target) ->
+            activity = a
+            if (target.isNotEmpty()) resource = "→ $target"
+        }
+    }
+    return Device(
+        code = d.str("device_code"), type = d.str("device_type"), location = d.str("location"), activity = activity,
+        resource = resource, status = d.str("status"), capacity = d.num("operational_capacity")?.let(::normalise),
+        features = d.strings("features").orEmpty(), commands = d.strings("available_commands"),
+        cargoUsed = d.num("cargo_used")?.toInt() ?: 0, cargoCap = d.num("cargo_capacity")?.toInt() ?: 0,
+        task = task, directive = d.str("ami_directive_status"),
+    ) to d.str("replicant_code")
+}
+
+fun replicantFrom(me: JsonObject, r: JsonObject, devices: List<Device>, from: String): Replicant {
+    val hosted = r.str("hosted_device_code")
+    val sorted = sortDevices(devices.map { if (it.code == hosted) it.copy(host = true) else it })
+    val travel = r["travel"] as? JsonObject
+    val printing = r["printing"] as? JsonObject
+    return Replicant(
+        code = me.str("replicant_code"), name = r.str("name").ifEmpty { me.str("name") }, location = r.str("location"),
+        star = me.str("current_star"), hull = sorted.firstOrNull { it.host }?.capacity ?: 1.0, devices = sorted, from = from,
+        activity = when {
+            travel != null -> Activity.TRAVELING
+            printing != null -> Activity.PRINTING
+            r["mining"] is JsonObject -> Activity.MINING
+            else -> Activity.IDLE
+        },
+        destination = travel?.str("destination").orEmpty(),
+        task = travel?.let { task("travel → " + it.str("destination"), it.str("departed_at").ifEmpty { it.str("started_at") }, it.str("arrives_at")) }
+            ?: printing?.let { task("print " + it.str("device_type"), it.str("started_at"), it.str("completes_at")) },
+    )
+}
+
+fun eventFrom(e: JsonObject, zone: ZoneId = ZoneId.systemDefault()): Event {
+    val p = e.o("payload")
+    return Event(
+        id = e.str("id"), name = e.str("event"), category = e.str("category"), deviceCode = e.str("device_code"),
+        star = e.str("star"), location = e.str("location"), summary = eventSummary(e.str("event"), p, zone),
+        detail = eventDetail(e.str("event"), p, zone), fields = eventFields(e.str("replicant_code"), e.str("star"), e.str("location"), p),
+        messageId = p.num("message_id")?.toLong()?.takeIf { it > 0 } ?: 0, createdAt = parseTime(e.str("created_at")),
+    )
+}
+
+/** Activities the API reports only in the status text, such as "repairing (36D4711F)", with the target. */
+fun statusActivity(status: String): Pair<Activity, String> =
+    if (status.startsWith("repairing")) Activity.REPAIRING to status.removePrefix("repairing").trim(' ', '(', ')') else Activity.IDLE to ""
+
+/** The host vessel first, then devices grouped by type, by code within a type. */
+fun sortDevices(ds: List<Device>): List<Device> = ds.sortedWith(compareBy({ !it.host }, { it.type }, { it.code }))
+
+/** Capacity as 0..1 whether the API reports a fraction or a percentage. */
+fun normalise(v: Double) = (if (v > 1) v / 100 else v).coerceIn(0.0, 1.0)
+
+fun task(label: String, start: String, end: String): Task? {
+    val e = parseTime(end) ?: return null
+    return Task(label, parseTime(start) ?: e, e)
+}
+
+/**
+ * Names each controller's directive and marks the devices it manages, from the newest ami.*.digest per
+ * controller; the device list only says whether a directive is active.
+ */
+fun applyDigests(reps: List<Replicant>, events: List<JsonObject>): List<Replicant> {
+    val latest = events.filter { it.str("event").let { n -> n.startsWith("ami.") && n.endsWith(".digest") } }
+        .groupBy { it.str("device_code") }
+        .mapValues { (_, ds) -> ds.maxBy { parseTime(it.str("created_at")) ?: Instant.MIN }.o("payload") }
+    val manager = latest.flatMap { (ctl, p) -> p.objs("devices").map { it.str("device_code") to ctl } }.toMap()
+    return reps.map { r ->
+        r.copy(devices = r.devices.map { d -> d.copy(directiveName = latest[d.code]?.str("directive").orEmpty(), manager = manager[d.code].orEmpty()) })
+    }
+}
+
+/**
+ * The origin of replicants mid-surge that this app did not see leave: the star its vessel's newest
+ * travel.departed left from (travel.arrived carries no star). [events] are newest first.
+ */
+fun originFromEvents(reps: List<Replicant>, events: List<Event>): List<Replicant> = reps.map { r ->
+    val host = r.devices.firstOrNull { it.host }
+    if (r.star.isNotEmpty() || r.from.isNotEmpty() || r.activity != Activity.TRAVELING || host == null) r
+    else r.copy(from = events.firstOrNull { it.name == "travel.departed" && it.deviceCode == host.code && it.star.isNotEmpty() }?.star.orEmpty())
+}
+
+/** Stars a scan rewarded: no scan-completed event reaches the feed, but the scan's XP does, with its star. */
+fun scannedStars(events: List<JsonObject>): Set<String> = events
+    .filter { it.str("event") == "experience.gained" && it.o("payload").str("source") == "scan" && it.str("star").isNotEmpty() }
+    .map { it.str("star") }.toSet()
+
+/** Scales galactic positions into the unit square the map draws, keeping light-year positions too. */
+fun project(stars: List<KnownStar>, visited: Set<String>): List<Star> {
+    if (stars.isEmpty()) return emptyList()
+    val (minX, maxX) = stars.minOf { it.x } to stars.maxOf { it.x }
+    val (minY, maxY) = stars.minOf { it.y } to stars.maxOf { it.y }
+    fun scale(v: Double, lo: Double, hi: Double) = if (hi == lo) 0.5 else 0.05 + 0.9 * (v - lo) / (hi - lo)
+    return stars.map {
+        Star(it.designation, scale(it.x, minX, maxX), scale(it.y, minY, maxY), it.x, it.y, it.explored || it.designation in visited, it.designation in visited)
+    }
+}
