@@ -64,7 +64,7 @@ fun DeviceBody(
     Text(owner, style = Mono.copy(color = Pal.Muted, fontSize = Small))
     Row(Modifier.padding(vertical = 8.dp).horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
         tabsFor(d).forEach { name -> Tab(name, view.tab == name, "tab-${name.lowercase()}") { if (name == "DETAILS" || name == "LOGS") onTab(name == "LOGS") else onShowTab(name) } }
-        if (!d.host) HudButton("ACTIONS ›", "device-actions", onActions)
+        HudButton("ACTIONS ›", "device-actions", onActions)
     }
     when (view.tab) {
         "LOGS" -> Logs(view, now, onRefreshLogs)

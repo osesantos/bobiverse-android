@@ -80,4 +80,16 @@ class InfraTest {
         compose.onNodeWithText("mining drone", substring = true).performClick()
         assertEquals("MD1", opened)
     }
+
+    @Test
+    fun theHostVesselOffersItsOwnDeviceCommandsToo() {
+        val host = Device("V1", "heaven_vessel", location = "HELKLEUS-BELT-1", host = true, commands = listOf("travel", "start_mining", "deploy"))
+        val snap = com.osesantos.bobiverse.data.Snapshot(replicants = listOf(com.osesantos.bobiverse.data.Replicant("R", "Tom-1", star = "HELKLEUS", location = "HELKLEUS-BELT-1", devices = listOf(host))))
+        val menu = replicantMenu(cat, snap, "R")!!
+        val mining = menu.entries.single { it.spec.name == "start_mining" }
+        assertEquals("V1", mining.target)
+        assertEquals("one travel: the replicant's", 1, menu.entries.count { it.spec.name == "travel" })
+        assertEquals("R", menu.entries.single { it.spec.name == "travel" }.target)
+        assertEquals(menu.entries.map { it.spec.name }, deviceMenu(cat, snap, "V1")!!.entries.map { it.spec.name })
+    }
 }

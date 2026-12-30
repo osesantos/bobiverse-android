@@ -71,6 +71,7 @@ data class CmdState(
 fun deviceMenu(cat: Catalogue, s: Snapshot, deviceCode: String): CmdState? {
     val r = s.replicants.firstOrNull { rep -> rep.devices.any { it.code == deviceCode } } ?: return null
     val d = r.devices.first { it.code == deviceCode }
+    if (d.host) return replicantMenu(cat, s, r.code)
     val label = "${d.type.replace('_', ' ')} ${d.code}"
     val entries = cat.forDevice(d.type, d.commands)
         .map { CmdEntry(it, d.code, label, r.code, location = d.location, star = r.star) }
@@ -90,8 +91,12 @@ fun nearbyMenu(cat: Catalogue, s: Snapshot, d: Device, owner: String): CmdState 
 /** Replicant commands (travel, scan) for one replicant. */
 fun replicantMenu(cat: Catalogue, s: Snapshot, code: String): CmdState? {
     val r = s.replicants.firstOrNull { it.code == code } ?: return null
-    val entries = cat.forReplicant()
-        .map { CmdEntry(it, r.code, "${r.name} $code", r.code, location = r.location, star = r.star) }
+    val own = cat.forReplicant()
+    // The host vessel's own device commands too (start_mining, deploy…), as in bobctl; travel and scan stay the replicant's.
+    val host = r.devices.firstOrNull { it.host }
+    val vessel = host?.let { h -> cat.forDevice(h.type, h.commands).filter { c -> own.none { it.name == c.name } } }.orEmpty()
+    val entries = own.map { CmdEntry(it, r.code, "${r.name} $code", r.code, location = r.location, star = r.star) } +
+        vessel.map { CmdEntry(it, host!!.code, "${host.type.replace('_', ' ')} ${host.code}", r.code, location = host.location.ifEmpty { r.location }, star = r.star) }
     return CmdState("Target  ${r.name} $code", entries)
 }
 

@@ -202,7 +202,7 @@ fun DeviceRow(d: Device, now: Instant, onInfo: () -> Unit = {}, onActions: () ->
         Text(d.code, style = Mono.copy(fontWeight = FontWeight.Bold))
         Text("  ${d.type.replace('_', ' ')}", Modifier.weight(1f), style = Mono, maxLines = 1, overflow = TextOverflow.Ellipsis)
         if (d.host) Text("⬢ host", style = Mono.copy(color = Pal.Primary))
-        if (!d.host) Actions("device-actions-${d.code}", onActions)
+        Actions("device-actions-${d.code}", onActions)
     }
     Row(Modifier.padding(start = 18.dp)) {
         Text(d.location.ifEmpty { "—" }, Modifier.weight(1f), style = Mono.copy(color = Pal.Muted, fontSize = Small))
