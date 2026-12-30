@@ -26,8 +26,8 @@ bobctl's `internal/commands/testdata/commands.json`. To pick up new commands, re
 | Settings | `taxi_on` / `taxi_off` on surge plates (a PATCH, offered by device type) |
 | Infrastructure | autofactory `enqueue_print` / `dequeue_print` / `clear_queue`, hub `set_welcome_message` / `rename`, observatory `prospect` / `triangulate`, beacon `comment`, `decommission`, `replicate`, `change_owner`; vessel `teleport` / `transfer` |
 | Asteroids and terraforming | `detect_object`, `detonate` (a vector charge; picks a found Kuiper object), terraformer `set_strength` / `set_direction`, `propulsor_mode`, `deflector_angle` (PATCH settings by device type) |
-| Trading (TRADE → SHOPS) | `buy` a trade at a shop; on your trade controller: `set_directive trade`, `create_trade` (escrow), `delete_trade` |
-| Stations (TRADE → STATIONS) | `accept_job` from a board, `complete_job`, `abandon_job` (reputation loss) |
+| Trading (GALAXY → SHOPS) | `buy` a trade at a shop; on your trade controller: `set_directive trade`, `create_trade` (escrow), `delete_trade` |
+| Stations (GALAXY → STATIONS) | `accept_job` from a board, `complete_job`, `abandon_job` (reputation loss) |
 | Megastructures (SYSTEM) | `contribute` your devices there (consumed), prefilled with the types still needed |
 | NPC devices (SYSTEM → NEARBY) | replicant interface `research` (topics listed) and `upload`; equipment locker `retrieve` |
 
@@ -95,7 +95,7 @@ non-vessel devices there that the impact would destroy. A Kuiper belt lists the 
 time left in their 24-hour window. A body with a terraform monitor gets a TERRAFORM panel from the latest
 `terraform.status` event: each attribute with its trend and +24 projection, warnings, anomaly and what drives them.
 
-TRADE is the sixth station: SHOPS (the relay network's directory, a shop's trades with BUY, or REMOVE on your own),
+GALAXY (formerly TRADE) is the last station: SHOPS (the relay network's directory, a shop's trades with BUY, or REMOVE on your own),
 STATIONS (the twelve colony stations, influence and your reputation, the job board when a replicant is there, your job
 with its deadline and the cooldown) and MEGA (the all-time contributors). A megastructure's body in SYSTEM shows its
 progress and needs per device type.
@@ -108,3 +108,9 @@ Fixes and FTL (before M8):
 - FTL: `activate` a relay at L4/L5, `link_slingshot` to an empty matrix here, teleport picks slingshots here (with
   their capacity against the 80% needed) and empty matrices elsewhere; transfer picks empty matrices here.
 - FLEET has a RELAY section per star with a relay or hub, listing your devices there to inspect and command.
+
+Simulations and social (M8): a replicant interface (SYSTEM → NEARBY) offers `simulate` (pick the scenario, with its
+entry cost and time limit, and your replicant there) and `abandon_simulation` (your running ones); both irreversible.
+GALAXY → SIMS lists your runs and the scenario leaderboards (tap for the top ten), AWARDS ticks the achievements you
+have by category and shows your reputation, PEOPLE searches the replicant directory and opens public profiles. Your
+own profile is `edit_profile` in the vessel menu.

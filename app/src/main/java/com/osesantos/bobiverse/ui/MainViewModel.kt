@@ -51,6 +51,15 @@ data class TradeState(
     val station: com.osesantos.bobiverse.data.StationDetail? = null,
     val board: List<com.osesantos.bobiverse.data.Job>? = null,
     val leaders: List<String>? = null,
+    val sims: List<com.osesantos.bobiverse.data.SimRun>? = null,
+    val simBoards: List<com.osesantos.bobiverse.data.SimBoard>? = null,
+    /** The open scenario leaderboard: its code and top ten. */
+    val simTop: Pair<String, List<String>?>? = null,
+    val awards: List<com.osesantos.bobiverse.data.Achievement>? = null,
+    val reputation: String = "",
+    val query: String = "",
+    val people: List<com.osesantos.bobiverse.data.Person>? = null,
+    val person: com.osesantos.bobiverse.data.Person? = null,
 )
 
 /** The device popup: which device, which tab, and its logs once the LOGS tab is opened. */
@@ -336,8 +345,41 @@ class MainViewModel(
                 val (mine, _) = feed.myJobs()
                 trade { it.copy(stations = list, mine = mine, error = e.orEmpty(), loading = false) }
             }
+            "SIMS" -> {
+                val (runs, e) = feed.simHistory()
+                val (boards, be) = feed.simBoards()
+                trade { it.copy(sims = runs, simBoards = boards, error = (e ?: be).orEmpty(), loading = false) }
+            }
+            "AWARDS" -> {
+                val (list, e) = feed.achievements()
+                val (rep, _) = feed.reputation()
+                trade { it.copy(awards = list, reputation = rep.orEmpty(), error = e.orEmpty(), loading = false) }
+            }
+            "PEOPLE" -> searchPeople("").join()
             else -> feed.leaderboard().let { (l, e) -> trade { it.copy(leaders = l, error = e.orEmpty(), loading = false) } }
         }
+    }
+
+    /** Opens or closes one scenario's top ten. */
+    fun openSimTop(code: String?) = viewModelScope.launch {
+        trade { it.copy(simTop = code?.let { c -> c to null }) }
+        code ?: return@launch
+        val (top, e) = feed.simTop(code)
+        trade { if (it.simTop?.first == code) it.copy(simTop = code to top.orEmpty(), error = e.orEmpty()) else it }
+    }
+
+    /** The replicant directory, newest first, filtered by name when [name] is set. */
+    fun searchPeople(name: String) = viewModelScope.launch {
+        trade { it.copy(query = name, person = null) }
+        val (list, e) = feed.people(name)
+        trade { if (it.query == name) it.copy(people = list, error = e.orEmpty(), loading = false) else it }
+    }
+
+    fun openPerson(code: String?) = viewModelScope.launch {
+        trade { it.copy(person = null) }
+        code ?: return@launch
+        val (p, e) = feed.profile(code)
+        trade { it.copy(person = p, error = e.orEmpty()) }
     }
 
     /** Opens a shop's trades; the game answers only with a replicant there, or a beacon or relay in its system. */
@@ -462,6 +504,11 @@ class MainViewModel(
                     fleetChoices(s, e.star, ctl, e.spec.name == "release").first.map { d -> Choice(d.code, d.type.replace('_', ' ') + " · " + d.activity.word + if (d.manager.isNotEmpty()) " · ↳ ${d.manager}" else "") }
                 }.orEmpty()
                 e.spec.name in setOf("teleport", "transfer") && a.name == "target" -> teleportTargets(s, e)
+                e.spec.name == "simulate" && a.name == "scenario" -> feed.scenarios(e.target).first.orEmpty()
+                    .map { Choice(it.code, "${it.name} · costs ${it.cost} · ${it.hours}h") }
+                e.spec.name == "simulate" && a.name == "replicant_code" -> s.replicants.filter { it.location == e.location }.map { Choice(it.code, "${it.name} · here") }
+                e.spec.name == "abandon_simulation" -> feed.activeSims(e.target).first.orEmpty().filter { it.mine }
+                    .map { Choice(it.id, "${it.scenario} · ${it.replicant}") }
                 e.spec.name == "link_slingshot" -> s.replicants.flatMap { it.devices }.filter { it.type == "empty_replicant_matrix" && it.location == e.location }
                     .map { Choice(it.code, "empty matrix · here") }
                 a.kind == "device_code" -> s.replicants.filter { it.star == e.star }.flatMap { it.devices }.filter { it.code != e.target }

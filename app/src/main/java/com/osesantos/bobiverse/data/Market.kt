@@ -90,3 +90,64 @@ fun megastructureFrom(m: JsonObject) = Megastructure(
 )
 
 fun leaderboardFrom(r: JsonObject) = r.objs("leaderboard").map { "#${it.num("rank")?.toInt() ?: 0} ${it.str("replicant")} · ${it.num("devices")?.toInt() ?: 0} devices" }
+
+/** A scenario at a replicant interface (docs: simulations/scenarios). */
+data class Scenario(val code: String, val name: String, val description: String, val cost: String, val hours: Int)
+
+fun scenariosFrom(r: JsonObject) = r.objs("scenarios").map {
+    val c = it.o("entry_cost")
+    Scenario(it.str("code"), it.str("name"), it.str("description"),
+        "${c.num("quantity")?.toInt() ?: 0} ${c.str("device_type").replace('_', ' ')}", it.num("timeout_hours")?.toInt() ?: 0)
+}
+
+/** A running simulation at an interface; only yours ([mine]) can be abandoned. */
+data class ActiveSim(val id: String, val scenario: String, val replicant: String, val mine: Boolean, val started: Instant?)
+
+fun activeSimsFrom(r: JsonObject) = r.objs("simulations").map {
+    ActiveSim(scalar(it["simulation_id"]).orEmpty(), it.str("scenario_name"), it.str("replicant_name"), it.bool("is_mine"), parseTime(it.str("started_at")))
+}
+
+/** One past run: completed with a score, abandoned, or timed out. */
+data class SimRun(val scenario: String, val outcome: String, val scoreSeconds: Long?, val mined: Int, val printed: Int, val started: Instant?)
+
+fun simHistoryFrom(r: JsonObject) = r.objs("simulations").map {
+    val outcome = when {
+        it.str("completed_at").isNotEmpty() -> "completed"
+        it.str("abandoned_at").isNotEmpty() -> "abandoned"
+        it.str("timed_out_at").isNotEmpty() -> "timed out"
+        else -> "running"
+    }
+    SimRun(it.str("scenario_name"), outcome, it.num("score_seconds")?.toLong(), it.num("resources_mined")?.toInt() ?: 0, it.num("devices_printed")?.toInt() ?: 0, parseTime(it.str("started_at")))
+}
+
+/** The leaderboard index: each completed scenario with its runs and best time. */
+data class SimBoard(val code: String, val name: String, val completions: Int, val bestSeconds: Long)
+
+fun simBoardsFrom(r: JsonObject) = r.objs("scenarios").map {
+    SimBoard(it.str("scenario_code"), it.str("scenario_name"), it.num("completions")?.toInt() ?: 0, it.num("best_time_seconds")?.toLong() ?: 0)
+}
+
+fun simTopFrom(r: JsonObject) = r.objs("entries").map {
+    "#${it.num("rank")?.toInt() ?: 0} ${it.str("name")} · ${duration(it.num("score_seconds")?.toLong() ?: 0)} · ${it.num("resources_mined")?.toInt() ?: 0} mined · ${it.num("devices_printed")?.toInt() ?: 0} printed"
+}
+
+/** An achievement, ticked when your account has it. */
+data class Achievement(val key: String, val title: String, val description: String, val category: String, val xp: Int, val players: Int, val mine: Boolean)
+
+fun achievementsFrom(all: JsonObject, mine: JsonObject?): List<Achievement> {
+    val got = mine?.objs("achievements")?.map { it.str("achievement_key") }?.toSet().orEmpty()
+    return all.objs("achievements").map {
+        Achievement(it.str("achievement_key"), it.str("title"), it.str("description"), it.str("category"), it.num("xp_reward")?.toInt() ?: 0,
+            it.num("player_count")?.toInt() ?: 0, it.str("achievement_key") in got)
+    }
+}
+
+/** A replicant in the directory or its public profile. */
+data class Person(val code: String, val name: String, val lastSeen: String = "", val npc: Boolean = false, val profile: List<Pair<String, String>> = emptyList())
+
+fun peopleFrom(r: JsonObject) = r.objs("replicants").map { Person(it.str("replicant_code"), it.str("name"), it.str("last_location"), it.bool("is_npc")) }
+
+fun profileFrom(r: JsonObject) = Person(
+    r.str("replicant_code"), r.str("name"), npc = r.bool("is_npc"),
+    profile = listOf("pronouns", "description", "plan", "project").mapNotNull { k -> r.str(k).takeIf { it.isNotEmpty() }?.let { k to it } },
+)

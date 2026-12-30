@@ -1,7 +1,9 @@
 package com.osesantos.bobiverse.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -10,6 +12,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -24,7 +28,7 @@ import java.time.Instant
 /** A command the TRADE screen asks for: scope, name, target, label, location, prefill. */
 typealias MarketAction = (scope: String, name: String, target: String, label: String, location: String, prefill: Map<String, String>) -> Unit
 
-/** TRADE: the shop directory and a shop's trades, the colony stations with their job boards and your job, and the megastructure leaderboard. */
+/** GALAXY: the shop directory and a shop's trades, the colony stations with their job boards and your job, and the megastructure leaderboard. */
 @Composable
 fun TradeScreen(
     t: TradeState?,
@@ -33,13 +37,16 @@ fun TradeScreen(
     onTab: (String) -> Unit,
     onShop: (Shop?) -> Unit,
     onStation: (String?) -> Unit,
+    social: Social = Social(),
     onAction: MarketAction,
 ) = Column(Modifier.fillMaxSize().testTag("trade")) {
-    Row(Modifier.padding(vertical = 6.dp)) {
-        listOf("SHOPS", "STATIONS", "MEGA").forEach { name -> Tab(name, t?.tab == name, "trade-${name.lowercase()}") { onTab(name) } }
+    Row(Modifier.padding(vertical = 6.dp).horizontalScroll(rememberScrollState())) {
+        listOf("SHOPS", "STATIONS", "MEGA", "SIMS", "AWARDS", "PEOPLE").forEach { name -> Tab(name, t?.tab == name, "trade-${name.lowercase()}") { onTab(name) } }
     }
     if (t?.shop != null) BackHandler { onShop(null) }
     if (t?.station != null) BackHandler { onStation(null) }
+    if (t?.person != null) BackHandler { social.onPerson(null) }
+    if (t?.tab == "PEOPLE") PeopleSearch(t.query, social.onSearch)
     LazyColumn(Modifier.fillMaxSize()) {
         if (t == null || t.loading) item { Text("◐ reading…", style = Mono.copy(color = Pal.Muted)) }
         if (t?.error?.isNotEmpty() == true) item { Text("✘ ${t.error}", Modifier.padding(vertical = 4.dp), style = Mono.copy(color = Pal.Red, fontSize = Small)) }
@@ -57,6 +64,9 @@ fun TradeScreen(
                     }
                 }
             }
+            t.tab == "SIMS" -> simsItems(t, social)
+            t.tab == "AWARDS" -> awardItems(t)
+            t.tab == "PEOPLE" -> peopleItems(t, social)
             t.tab == "STATIONS" -> {
                 t.mine?.let { m -> item { MyJobsPanel(m, now, onAction) } }
                 items(t.stations.orEmpty()) { st ->
@@ -141,4 +151,75 @@ private fun JobCard(j: Job, now: Instant, onAccept: (() -> Unit)?) = Column(Modi
     j.expires?.let { Fact("due in", if (it.isAfter(now)) duration(Duration.between(now, it).seconds) else "expired", Pal.Orange) }
         ?: if (j.deadlineHours > 0) Fact("deadline", "${j.deadlineHours}h") else Unit
     onAccept?.let { HudButton("ACCEPT ›", "accept-${j.id}", it) }
+}
+
+/** What the social sections of GALAXY ask for: a scenario's top ten, a directory search, a profile. */
+data class Social(val onSimTop: (String?) -> Unit = {}, val onSearch: (String) -> Unit = {}, val onPerson: (String?) -> Unit = {})
+
+private fun androidx.compose.foundation.lazy.LazyListScope.simsItems(t: TradeState, social: Social) {
+    item { Text("your runs · enter from SYSTEM → NEARBY, a replicant interface", style = Mono.copy(color = Pal.Muted, fontSize = Small)) }
+    if (t.sims?.isEmpty() == true) item { Text("no runs yet", style = Mono.copy(color = Pal.Muted)) }
+    items(t.sims.orEmpty()) { r ->
+        Fact(r.scenario, r.outcome + (r.scoreSeconds?.let { " in ${duration(it)}" } ?: "") + " · ${r.mined} mined · ${r.printed} printed",
+            when (r.outcome) { "completed" -> Pal.Green; "running" -> Pal.Blue; else -> Pal.Muted })
+    }
+    item { Text("leaderboards", Modifier.padding(top = 8.dp), style = Mono.copy(color = Pal.Muted)) }
+    items(t.simBoards.orEmpty()) { b ->
+        val open = t.simTop?.first == b.code
+        HudPanel(b.name, Modifier.padding(vertical = 3.dp).tap("sim-${b.code}") { social.onSimTop(if (open) null else b.code) }, focused = open) {
+            Text("${b.completions} runs · best ${duration(b.bestSeconds)}", style = Mono.copy(color = Pal.Muted, fontSize = Small))
+            if (open) (t.simTop?.second ?: listOf("◐ reading…")).forEach { Text(it, style = Mono.copy(fontSize = Small)) }
+        }
+    }
+}
+
+private fun androidx.compose.foundation.lazy.LazyListScope.awardItems(t: TradeState) {
+    val list = t.awards.orEmpty()
+    if (list.isNotEmpty()) item { Text("${list.count { it.mine }} of ${list.size} earned", style = Mono.copy(color = Pal.Primary, fontWeight = FontWeight.Bold)) }
+    list.groupBy { it.category }.forEach { (cat, group) ->
+        item { Text(cat.replace('_', ' ').uppercase(), Modifier.padding(top = 8.dp), style = Mono.copy(color = Pal.Muted)) }
+        items(group.sortedBy { !it.mine }) { a ->
+            Column(Modifier.padding(vertical = 3.dp).testTag("award-${a.key}")) {
+                Text((if (a.mine) "✓ " else "· ") + a.title + "  +${a.xp} XP", style = Mono.copy(color = if (a.mine) Pal.Green else Pal.Fg))
+                Text("${a.description} · ${a.players} players", style = Mono.copy(color = Pal.Muted, fontSize = Small))
+            }
+        }
+    }
+    if (t.reputation.isNotEmpty()) item {
+        HudPanel("REPUTATION", Modifier.padding(top = 8.dp)) { Text(t.reputation, style = Mono.copy(fontSize = Small)) }
+    }
+}
+
+private fun androidx.compose.foundation.lazy.LazyListScope.peopleItems(t: TradeState, social: Social) {
+    t.person?.let { p ->
+        item {
+            HudPanel(p.name, focused = true) {
+                HudButton("‹ PEOPLE", "person-back") { social.onPerson(null) }
+                Text(p.code + if (p.npc) " · NPC" else "", style = Mono.copy(color = Pal.Muted, fontSize = Small))
+                if (p.profile.isEmpty()) Text("no public profile", style = Mono.copy(color = Pal.Muted))
+                p.profile.forEach { (k, v) -> Fact(k, v) }
+            }
+        }
+        return
+    }
+    if (t.people?.isEmpty() == true) item { Text("nobody by that name", style = Mono.copy(color = Pal.Muted)) }
+    items(t.people.orEmpty()) { p ->
+        Row(Modifier.fillMaxWidth().tap("person-${p.code}") { social.onPerson(p.code) }.padding(vertical = 4.dp)) {
+            Column(Modifier.weight(1f)) {
+                Text(p.name + if (p.npc) " · NPC" else "", style = Mono.copy(color = if (p.npc) Pal.Purple else Pal.Fg))
+                Text("${p.code} · last seen ${p.lastSeen.ifEmpty { "unknown" }}", style = Mono.copy(color = Pal.Muted, fontSize = Small))
+            }
+            Text("›", style = Mono.copy(color = Pal.Primary))
+        }
+    }
+}
+
+@Composable
+private fun PeopleSearch(query: String, onSearch: (String) -> Unit) {
+    var text by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(query) }
+    Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+        androidx.compose.material3.OutlinedTextField(text, { text = it }, Modifier.weight(1f).testTag("people-query"), singleLine = true,
+            textStyle = Mono, placeholder = { Text("name", style = Mono.copy(color = Pal.Muted)) })
+        HudButton("FIND", "people-find") { onSearch(text) }
+    }
 }

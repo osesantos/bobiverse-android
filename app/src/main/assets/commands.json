@@ -1487,6 +1487,93 @@
       ]
     },
     {
+      "name": "simulate",
+      "title": "simulate",
+      "summary": "Enter a speed-trial simulation; the entry devices deployed here are consumed",
+      "scope": "device",
+      "tier": "irreversible",
+      "types": [
+        "replicant_interface"
+      ],
+      "path": "/v1/devices/{code}/simulate",
+      "invalidates": [
+        "devices",
+        "events",
+        "replicants/{replicant}"
+      ],
+      "args": [
+        {
+          "name": "scenario",
+          "kind": "text",
+          "required": true,
+          "hint": "mining_rush"
+        },
+        {
+          "name": "replicant_code",
+          "kind": "device_code",
+          "required": true,
+          "hint": "your replicant here"
+        }
+      ]
+    },
+    {
+      "name": "abandon_simulation",
+      "title": "abandon_simulation",
+      "summary": "Quit your simulation: no score, no refund",
+      "scope": "device",
+      "tier": "irreversible",
+      "types": [
+        "replicant_interface"
+      ],
+      "method": "DELETE",
+      "path": "/v1/devices/{code}/simulate/{simulation_id}",
+      "invalidates": [
+        "devices",
+        "events",
+        "replicants/{replicant}"
+      ],
+      "args": [
+        {
+          "name": "simulation_id",
+          "kind": "text",
+          "required": true,
+          "hint": "42"
+        }
+      ]
+    },
+    {
+      "name": "edit_profile",
+      "title": "edit_profile",
+      "summary": "Set your public profile: pronouns, description, plan, project",
+      "scope": "replicant",
+      "tier": "safe",
+      "method": "PATCH",
+      "path": "/v1/replicants/{code}",
+      "invalidates": [
+        "devices",
+        "events",
+        "replicants/{replicant}"
+      ],
+      "args": [
+        {
+          "name": "pronouns",
+          "kind": "text"
+        },
+        {
+          "name": "description",
+          "kind": "text"
+        },
+        {
+          "name": "plan",
+          "kind": "text"
+        },
+        {
+          "name": "project",
+          "kind": "text"
+        }
+      ]
+    },
+    {
       "name": "resolve",
       "title": "resolve",
       "summary": "Hand over the requirements and complete the event",
@@ -2619,6 +2706,54 @@
     },
     {
       "command": 70,
+      "target": "57F0F6C8",
+      "args": {
+        "replicant_code": "A1B2C3D4",
+        "scenario": "SOL-BELT-1"
+      },
+      "request": {
+        "method": "POST",
+        "path": "/v1/devices/57F0F6C8/simulate",
+        "body": {
+          "replicant_code": "A1B2C3D4",
+          "scenario": "SOL-BELT-1"
+        }
+      }
+    },
+    {
+      "command": 71,
+      "target": "57F0F6C8",
+      "args": {
+        "simulation_id": "SOL-BELT-1"
+      },
+      "request": {
+        "method": "DELETE",
+        "path": "/v1/devices/57F0F6C8/simulate/SOL-BELT-1",
+        "body": {}
+      }
+    },
+    {
+      "command": 72,
+      "target": "57F0F6C8",
+      "args": {
+        "description": "SOL-BELT-1",
+        "plan": "SOL-BELT-1",
+        "project": "SOL-BELT-1",
+        "pronouns": "SOL-BELT-1"
+      },
+      "request": {
+        "method": "PATCH",
+        "path": "/v1/replicants/57F0F6C8",
+        "body": {
+          "description": "SOL-BELT-1",
+          "plan": "SOL-BELT-1",
+          "project": "SOL-BELT-1",
+          "pronouns": "SOL-BELT-1"
+        }
+      }
+    },
+    {
+      "command": 73,
       "target": "SOL-2/SOL-2-EVT-001",
       "args": {},
       "request": {
@@ -2628,7 +2763,7 @@
       }
     },
     {
-      "command": 71,
+      "command": 74,
       "target": "57F0F6C8",
       "args": {},
       "request": {

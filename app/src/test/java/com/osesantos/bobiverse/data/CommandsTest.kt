@@ -77,10 +77,10 @@ class CommandsTest {
 
     @Test
     fun endpointsAreOfferedByTypeAndBadNumbersAreNamed() {
-        assertEquals(listOf("research", "upload"), catalogue.forDevice("replicant_interface", emptyList()).map { it.name })
+        assertEquals(listOf("research", "upload", "simulate", "abandon_simulation"), catalogue.forDevice("replicant_interface", emptyList()).map { it.name })
         assertEquals(listOf("retrieve"), catalogue.forDevice("equipment_locker", emptyList()).map { it.name })
         val e = assertThrows(CommandError::class.java) { catalogue.find("device", "dequeue_print").build("AF01", mapOf("index" to "first")) }
         assertEquals("index must be a number, got \"first\"", e.message)
-        assertEquals("exactly bobctl's 14 irreversible commands", 14, catalogue.commands.count { it.tier == "irreversible" })
+        assertEquals("exactly bobctl's 16 irreversible commands", 16, catalogue.commands.count { it.tier == "irreversible" })
     }
 }

@@ -153,6 +153,30 @@ class Feed(
 
     suspend fun leaderboard() = api.get("leaderboard/mega", "/v1/leaderboards/megastructure", ttlMs = Ttl.SYSTEM).let { f -> f.data?.let { leaderboardFrom(it.obj()) } to f.error }
 
+    suspend fun scenarios(iface: String) = api.get("sims/$iface", "/v1/devices/$iface/simulate", ttlMs = Ttl.SYSTEM).let { f -> f.data?.let { scenariosFrom(it.obj()) } to f.error }
+
+    suspend fun activeSims(iface: String) = api.get("sims-active/$iface", "/v1/devices/$iface/simulate/active", ttlMs = Ttl.EVENTS).let { f -> f.data?.let { activeSimsFrom(it.obj()) } to f.error }
+
+    suspend fun simHistory() = api.get("sim-history", "/v1/accounts/simulations", ttlMs = Ttl.INVENTORY).let { f -> f.data?.let { simHistoryFrom(it.obj()) } to f.error }
+
+    suspend fun simBoards() = api.get("sim-boards", "/v1/leaderboards/simulations", ttlMs = Ttl.SYSTEM).let { f -> f.data?.let { simBoardsFrom(it.obj()) } to f.error }
+
+    suspend fun simTop(code: String) = api.get("sim-top/$code", "/v1/leaderboards/simulations/$code", ttlMs = Ttl.SYSTEM).let { f -> f.data?.let { simTopFrom(it.obj()) } to f.error }
+
+    suspend fun achievements(): Pair<List<Achievement>?, String?> {
+        val all = api.get("achievements", "/v1/achievements", ttlMs = Ttl.SYSTEM)
+        val mine = api.get("achievements-mine", "/v1/accounts/achievements", ttlMs = Ttl.SYSTEM)
+        return all.data?.let { achievementsFrom(it.obj(), mine.data?.obj()) } to (all.error ?: mine.error)
+    }
+
+    /** Your standing with the species you help; the shape is undocumented, so it is kept as readable text. */
+    suspend fun reputation() = api.get("reputation", "/v1/accounts/reputation", ttlMs = Ttl.SYSTEM).let { f -> f.data?.obj()?.let { tree(it, 0) } to f.error }
+
+    suspend fun people(name: String) = api.get("people/$name", "/v1/replicants", mapOf("latest" to "true", "limit" to "30") + (if (name.isNotBlank()) mapOf("name" to name.trim()) else emptyMap()), Ttl.DEVICES)
+        .let { f -> f.data?.let { peopleFrom(it.obj()) } to f.error }
+
+    suspend fun profile(code: String) = api.get("replicants/$code", "/v1/replicants/$code", ttlMs = Ttl.REPLICANT).let { f -> f.data?.let { profileFrom(it.obj()) } to f.error }
+
     /** One device's full status, read when its popup opens. */
     suspend fun deviceDetail(code: String): Pair<DeviceDetail?, String?> {
         val f = api.get("device/$code", "/v1/devices/$code", ttlMs = Ttl.REPLICANT)

@@ -41,7 +41,7 @@ import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
-enum class Station(val label: String) { BRIDGE("BRIDGE"), FLEET("FLEET"), SYSTEM("SYSTEM"), STARMAP("STARMAP"), COMMS("COMMS"), BLUEPRINTS("BLUEPRINTS"), TRADE("TRADE") }
+enum class Station(val label: String) { BRIDGE("BRIDGE"), FLEET("FLEET"), SYSTEM("SYSTEM"), STARMAP("STARMAP"), COMMS("COMMS"), BLUEPRINTS("BLUEPRINTS"), GALAXY("GALAXY") }
 
 /** The clock the screens animate by: ticks every second while shown. */
 @Composable
@@ -106,9 +106,12 @@ fun AppRoot(
                         { vm.openCommands(missionMenu(vm.catalogue, state.snapshot, it)) }, state.older, { vm.loadOlder() }, { vm.markRead(it) },
                     )
                     Station.BLUEPRINTS -> BlueprintsScreen(state.snapshot) { rep, type -> vm.openCommands(printMenu(vm.catalogue, state.snapshot, rep, type)) }
-                    Station.TRADE -> {
+                    Station.GALAXY -> {
                         androidx.compose.runtime.LaunchedEffect(Unit) { if (state.trade == null) vm.openTrade() }
-                        TradeScreen(state.trade, state.snapshot, now, { vm.openTrade(it) }, { vm.openShop(it) }, { vm.openStation(it) }) { scope, name, target, label, loc, prefill ->
+                        TradeScreen(
+                            state.trade, state.snapshot, now, { vm.openTrade(it) }, { vm.openShop(it) }, { vm.openStation(it) },
+                            social = Social({ vm.openSimTop(it) }, { vm.searchPeople(it) }, { vm.openPerson(it) }),
+                        ) { scope, name, target, label, loc, prefill ->
                             vm.openCommands(marketMenu(vm.catalogue, state.snapshot, scope, name, target, label, loc, prefill))
                         }
                     }
