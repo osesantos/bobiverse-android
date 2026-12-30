@@ -178,6 +178,7 @@ fun CommsScreen(
     onMission: (com.osesantos.bobiverse.data.Mission) -> Unit = {},
     older: List<com.osesantos.bobiverse.data.Event> = emptyList(),
     onOlder: () -> Unit = {},
+    onRead: (Long) -> Unit = {},
 ) {
     var open by rememberSaveable { mutableStateOf("") }
     var inboxTab by rememberSaveable { mutableStateOf(false) }
@@ -191,7 +192,7 @@ fun CommsScreen(
                 if (inbox == null) onInbox(false)
             }
         }
-        if (inboxTab) InboxList(inbox, now, onInbox) else EventList(s.copy(events = s.events + older), now, open, { open = it }, onMission, onOlder)
+        if (inboxTab) InboxList(inbox, now, onInbox, onRead) else EventList(s.copy(events = s.events + older), now, open, { open = it }, onMission, onOlder)
     }
 }
 
@@ -223,15 +224,19 @@ private fun EventList(s: Snapshot, now: Instant, open: String, onOpen: (String) 
 }
 
 @Composable
-private fun InboxList(inbox: InboxState?, now: Instant, onLoad: (more: Boolean) -> Unit) {
+private fun InboxList(inbox: InboxState?, now: Instant, onLoad: (more: Boolean) -> Unit, onRead: (Long) -> Unit = {}) {
     var open by rememberSaveable { mutableStateOf(-1L) }
     LazyColumn(Modifier.fillMaxSize().testTag("inbox")) {
         when {
             inbox == null || inbox.loading && inbox.messages.isEmpty() -> item { Text("◐ reading the inbox…", style = Mono.copy(color = Pal.Muted)) }
             inbox.messages.isEmpty() -> item { Text(inbox.error.ifEmpty { "no messages" }, style = Mono.copy(color = Pal.Muted)) }
+            inbox.error.isNotEmpty() -> item { Text("✘ ${inbox.error}", style = Mono.copy(color = Pal.Red, fontSize = Small)) }
         }
         items(inbox?.messages.orEmpty(), key = { it.id }) { m ->
-            Column(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable { open = if (open == m.id) -1 else m.id }.padding(vertical = 8.dp).testTag("message-${m.id}")) {
+            Column(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable {
+                open = if (open == m.id) -1 else m.id
+                if (!m.read) onRead(m.id)
+            }.padding(vertical = 8.dp).testTag("message-${m.id}")) {
                 Row {
                     Text("%4s ".format(ago(now, m.createdAt)), style = Mono.copy(color = Pal.Muted, fontSize = Small))
                     Text(if (m.read) "  " else "● ", style = Mono.copy(color = Pal.Purple))

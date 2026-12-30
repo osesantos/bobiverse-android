@@ -76,4 +76,16 @@ class InboxTest {
         assertEquals(listOf("newest", "middle", "old"), page.map { it.title })
         assertEquals("the first page asks for the latest messages", "true", server.takeRequest().url.queryParameter("latest"))
     }
+
+    @Test
+    fun markingReadSendsTheIdsOnce() = runTest {
+        server.enqueue(MockResponse(body = """{"status":"ok"}"""))
+        val f = api().markRead(listOf(1426800L), Budget({ now }, burst = 10))
+        assertNull(f.error)
+        val r = server.takeRequest()
+        assertEquals("POST", r.method)
+        assertEquals("/v1/messages/read", r.url.encodedPath)
+        assertEquals("""{"ids":[1426800]}""", r.body?.utf8())
+        assertEquals(1, server.requestCount)
+    }
 }

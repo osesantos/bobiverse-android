@@ -196,6 +196,21 @@ class MainViewModel(
         _state.update { it.copy(older = it.older + page) }
     }
 
+    /** Marks one message read: at once on screen, then in the game; put back with the reason if the game refuses. */
+    fun markRead(id: Long) = viewModelScope.launch {
+        val msg = _state.value.inbox?.messages?.firstOrNull { it.id == id } ?: return@launch
+        if (msg.read) return@launch
+        fun set(read: Boolean, note: String = "") = _state.update { st ->
+            st.copy(
+                inbox = st.inbox?.copy(messages = st.inbox.messages.map { if (it.id == id) it.copy(read = read) else it }, error = note),
+                snapshot = st.snapshot.copy(sync = st.snapshot.sync.copy(unread = (st.snapshot.sync.unread + if (read) -1 else 1).coerceAtLeast(0))),
+            )
+        }
+        set(true)
+        val f = api.markRead(listOf(id), actions)
+        if (f.error != null) set(false, "could not mark it read: ${f.error}")
+    }
+
     // ── missions ───────────────────────────────────────────────────────────────
 
     fun openMissions(location: String) = viewModelScope.launch {

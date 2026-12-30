@@ -86,7 +86,7 @@ fun AppRoot(state: UiState, vm: MainViewModel, now: Instant = rememberNow()) {
                     }
                     Station.COMMS -> CommsScreen(
                         state.snapshot, state.inbox, { vm.loadInbox(it) },
-                        { vm.openCommands(missionMenu(vm.catalogue, state.snapshot, it)) }, state.older, { vm.loadOlder() },
+                        { vm.openCommands(missionMenu(vm.catalogue, state.snapshot, it)) }, state.older, { vm.loadOlder() }, { vm.markRead(it) },
                     )
                     Station.BLUEPRINTS -> BlueprintsScreen(state.snapshot) { rep, type -> vm.openCommands(printMenu(vm.catalogue, state.snapshot, rep, type)) }
                 }

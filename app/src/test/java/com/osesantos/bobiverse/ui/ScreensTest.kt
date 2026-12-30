@@ -67,4 +67,15 @@ class ScreensTest {
         compose.onNodeWithText(" TRANSMISSION ").assertIsDisplayed()
         compose.onNodeWithText("HELKLEUS").assertIsDisplayed()
     }
+
+    @Test
+    fun openingAnUnreadMessageMarksItRead() {
+        val read = mutableListOf<Long>()
+        val inbox = InboxState(listOf(com.osesantos.bobiverse.data.Message(7, "new", "body", read = false), com.osesantos.bobiverse.data.Message(6, "old", "seen", read = true)), loading = false)
+        compose.setContent { BobTheme { CommsScreen(snap, inbox, onRead = { read += it }) } }
+        compose.onNodeWithTag("comms-inbox").performClick()
+        compose.onNodeWithTag("message-7").performClick()
+        compose.onNodeWithTag("message-6").performClick()
+        check(read == listOf(7L)) { "only the unread one is marked, got $read" }
+    }
 }

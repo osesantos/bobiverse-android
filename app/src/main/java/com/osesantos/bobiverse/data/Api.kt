@@ -72,6 +72,15 @@ class Api(
 
     fun invalidate(vararg keys: String) = keys.forEach(cache::delete)
 
+    /**
+     * Marks inbox messages read, like bobctl's MarkRead: housekeeping rather than a game command, so it is not in
+     * commands.json. Sent once through the [actions] budget; the cached inbox is dropped.
+     */
+    suspend fun markRead(ids: List<Long>, actions: Budget): Fetched {
+        val body = kotlinx.serialization.json.JsonObject(mapOf("ids" to kotlinx.serialization.json.JsonArray(ids.map { kotlinx.serialization.json.JsonPrimitive(it) })))
+        return post(CommandRequest("POST", "/v1/messages/read", body), actions).also { if (it.error == null) cache.delete("messages") }
+    }
+
     /** Posts never retry, not even OkHttp's silent reconnect: a command reaches the game at most once. */
     private val once by lazy { http.newBuilder().retryOnConnectionFailure(false).build() }
 
