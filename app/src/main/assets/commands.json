@@ -673,6 +673,111 @@
       "args": []
     },
     {
+      "name": "attach",
+      "title": "attach",
+      "summary": "Couple a device at this location to the carrier",
+      "scope": "device",
+      "tier": "safe",
+      "invalidates": [
+        "devices",
+        "events",
+        "replicants/{replicant}"
+      ],
+      "args": [
+        {
+          "name": "device",
+          "kind": "device_code",
+          "required": true,
+          "hint": "device code, such as 7FE981A0"
+        }
+      ]
+    },
+    {
+      "name": "detach",
+      "title": "detach",
+      "summary": "Release every attached device here",
+      "scope": "device",
+      "tier": "safe",
+      "invalidates": [
+        "devices",
+        "events",
+        "replicants/{replicant}"
+      ],
+      "args": []
+    },
+    {
+      "name": "compact",
+      "title": "compact",
+      "summary": "Fold a large device to carry it; offline for 30% of its print time",
+      "scope": "device",
+      "tier": "costly",
+      "invalidates": [
+        "devices",
+        "events",
+        "replicants/{replicant}"
+      ],
+      "args": []
+    },
+    {
+      "name": "unfurl",
+      "title": "unfurl",
+      "summary": "Rebuild a compacted device; offline for 30% of its print time",
+      "scope": "device",
+      "tier": "costly",
+      "invalidates": [
+        "devices",
+        "events",
+        "replicants/{replicant}"
+      ],
+      "args": []
+    },
+    {
+      "name": "taxi_on",
+      "title": "taxi_on",
+      "summary": "Lend this plate to transport controllers for ferry runs",
+      "scope": "device",
+      "tier": "safe",
+      "patch": {
+        "configuration": {
+          "add_tags": [
+            "taxi"
+          ]
+        }
+      },
+      "types": [
+        "surge_plate"
+      ],
+      "invalidates": [
+        "devices",
+        "events",
+        "replicants/{replicant}"
+      ],
+      "args": []
+    },
+    {
+      "name": "taxi_off",
+      "title": "taxi_off",
+      "summary": "Take this plate out of the ferry pool",
+      "scope": "device",
+      "tier": "safe",
+      "patch": {
+        "configuration": {
+          "remove_tags": [
+            "taxi"
+          ]
+        }
+      },
+      "types": [
+        "surge_plate"
+      ],
+      "invalidates": [
+        "devices",
+        "events",
+        "replicants/{replicant}"
+      ],
+      "args": []
+    },
+    {
       "name": "resolve",
       "title": "resolve",
       "summary": "Hand over the requirements and complete the event",
@@ -1244,6 +1349,89 @@
     },
     {
       "command": 33,
+      "target": "57F0F6C8",
+      "args": {
+        "device": "A1B2C3D4"
+      },
+      "request": {
+        "method": "POST",
+        "path": "/v1/devices/57F0F6C8",
+        "body": {
+          "command": "attach",
+          "device": "A1B2C3D4"
+        }
+      }
+    },
+    {
+      "command": 34,
+      "target": "57F0F6C8",
+      "args": {},
+      "request": {
+        "method": "POST",
+        "path": "/v1/devices/57F0F6C8",
+        "body": {
+          "command": "detach"
+        }
+      }
+    },
+    {
+      "command": 35,
+      "target": "57F0F6C8",
+      "args": {},
+      "request": {
+        "method": "POST",
+        "path": "/v1/devices/57F0F6C8",
+        "body": {
+          "command": "compact"
+        }
+      }
+    },
+    {
+      "command": 36,
+      "target": "57F0F6C8",
+      "args": {},
+      "request": {
+        "method": "POST",
+        "path": "/v1/devices/57F0F6C8",
+        "body": {
+          "command": "unfurl"
+        }
+      }
+    },
+    {
+      "command": 37,
+      "target": "57F0F6C8",
+      "args": {},
+      "request": {
+        "method": "PATCH",
+        "path": "/v1/devices/57F0F6C8",
+        "body": {
+          "configuration": {
+            "add_tags": [
+              "taxi"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "command": 38,
+      "target": "57F0F6C8",
+      "args": {},
+      "request": {
+        "method": "PATCH",
+        "path": "/v1/devices/57F0F6C8",
+        "body": {
+          "configuration": {
+            "remove_tags": [
+              "taxi"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "command": 39,
       "target": "SOL-2/SOL-2-EVT-001",
       "args": {},
       "request": {
@@ -1253,7 +1441,7 @@
       }
     },
     {
-      "command": 34,
+      "command": 40,
       "target": "57F0F6C8",
       "args": {},
       "request": {

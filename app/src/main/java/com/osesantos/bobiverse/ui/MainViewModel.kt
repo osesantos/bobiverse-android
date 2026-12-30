@@ -346,6 +346,8 @@ class MainViewModel(
                     fleetChoices(s, e.star, ctl, e.spec.name == "release").first.map { d -> Choice(d.code, d.type.replace('_', ' ') + " · " + d.activity.word + if (d.manager.isNotEmpty()) " · ↳ ${d.manager}" else "") }
                 }.orEmpty()
                 a.kind == "device_code" -> s.replicants.filter { it.star == e.star }.flatMap { it.devices }.filter { it.code != e.target }
+                    // a carrier can only couple devices at its own location (docs: moving devices)
+                    .filter { e.spec.name != "attach" || (it.location == e.location && !it.host) }
                     .sortedBy { it.capacity ?: 2.0 }
                     .map { d -> Choice(d.code, d.type.replace('_', ' ') + (d.capacity?.let { " · ${(it * 100).toInt()}%" } ?: "")) }
                 else -> emptyList()

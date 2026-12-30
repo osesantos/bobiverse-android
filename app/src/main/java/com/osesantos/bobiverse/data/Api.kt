@@ -93,7 +93,7 @@ class Api(
         withContext(Dispatchers.IO) {
             val r = Request.Builder().url(baseUrl.trimEnd('/') + req.path)
                 .header("Authorization", "Bearer ${token().orEmpty()}")
-                .post(req.body.toString().toRequestBody("application/json".toMediaType()))
+                .method(req.method, req.body.toString().toRequestBody("application/json".toMediaType()))
                 .build()
             calls.incrementAndGet()
             once.newCall(r).execute().use { resp ->

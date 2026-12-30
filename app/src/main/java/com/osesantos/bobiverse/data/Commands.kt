@@ -33,6 +33,10 @@ data class CommandSpec(
     val controller: String = "",
     val invalidates: List<String> = emptyList(),
     val args: List<ArgSpec> = emptyList(),
+    /** A settings change: this body is sent as PATCH /v1/devices/{code} instead of a command. */
+    val patch: JsonObject? = null,
+    /** The device types a settings change is offered on; it is not in available_commands. */
+    val types: List<String> = emptyList(),
 ) {
     /** The cache keys a send changes; "{replicant}" is the owner's code, dropped when unknown. */
     fun invalidates(replicant: String): List<String> =
@@ -53,8 +57,8 @@ data class Catalogue(val commands: List<CommandSpec>, val resources: List<String
 
     /** Device commands the server says it can do now (all when unknown), keeping only the directives its type runs. */
     fun forDevice(type: String, available: List<String>?) = commands.filter {
-        it.scope == "device" && (available == null || it.name in available) && (it.directive.isEmpty() || it.controller in type)
-    }
+        it.scope == "device" && it.patch == null && (available == null || it.name in available) && (it.directive.isEmpty() || it.controller in type)
+    } + commands.filter { it.patch != null && type in it.types }
 
     fun find(scope: String, name: String) = commands.first { it.scope == scope && it.name == name }
 
@@ -65,6 +69,7 @@ data class Catalogue(val commands: List<CommandSpec>, val resources: List<String
 
 /** Builds the request for [target] (a replicant or device code, or LOCATION/DESIGNATION for events), like bobctl's Build. */
 fun CommandSpec.build(target: String, args: Map<String, String>): CommandRequest {
+    patch?.let { return CommandRequest("PATCH", "/v1/devices/${esc(target)}", it) }
     val body = mutableMapOf<String, JsonElement>()
     for (a in this.args) {
         val v = args[a.name].orEmpty().trim()

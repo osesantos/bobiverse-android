@@ -142,4 +142,14 @@ class ApiPostTest {
         repeat(50) { b.acquire() }
         assertTrue("50 more actions take about a minute", slept.sum() in 59_000L..61_000L)
     }
+
+    @Test
+    fun aSettingsChangeGoesOutAsPatch() = runTest {
+        server.enqueue(MockResponse(body = """{"device_code":"7FE981A0","tags":["taxi"]}"""))
+        val body = json.parseToJsonElement("""{"configuration":{"add_tags":["taxi"]}}""").obj()
+        api().post(CommandRequest("PATCH", "/v1/devices/7FE981A0", body), actionBudget({ now }, { now += it }))
+        val r = server.takeRequest()
+        assertEquals("PATCH", r.method)
+        assertEquals(body.toString(), r.body?.utf8())
+    }
 }

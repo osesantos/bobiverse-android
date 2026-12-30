@@ -21,15 +21,17 @@ bobctl's `internal/commands/testdata/commands.json`. To pick up new commands, re
 
 | Today | Commands |
 |---|---|
-| Vessel | `travel` (to a body or another star), `scan` |
-| Device | `deploy`, `stow`, `recall`, `start_mining`, `retarget`, `deactivate`, `travel`, `scan`, `search`, `repair` (only those its `available_commands` lists) |
+| Vessel | `travel` (to a body or another star), `scan`, `print` (from BLUEPRINTS) |
+| Device | every command its `available_commands` lists: movement, mining, transport (`collect`/`deposit` with stock rows), `repair`, AMI (`adopt`/`release` checklists, `launch`, `withdraw`, every directive), carriers (`attach` a device at the same location, `detach`), `compact`/`unfurl` (costly: offline for 30% of print time) |
+| Settings | `taxi_on` / `taxi_off` on surge plates (a PATCH, offered by device type) |
+| Missions | `resolve`, from a mission card |
 
 The same safety rules as bobctl: **safe** commands show the exact request and wait for one confirm; **costly**
 ones run the game's dry run first and show it; **irreversible** ones need the target code typed. A command is
 sent once, never retried (not even a silent reconnect), and a double tap cannot send it twice. Commands go
 through their own budget (50 a minute, bursts of 3); a 429 pauses them until Retry-After.
 
-AMI controllers, missions and transport, and printing come in later milestones.
+Printing is on BLUEPRINTS.
 
 ## Alerts and notifications
 

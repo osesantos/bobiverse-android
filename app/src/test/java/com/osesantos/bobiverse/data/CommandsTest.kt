@@ -64,4 +64,14 @@ class CommandsTest {
         assertEquals(listOf("devices", "events", "replicants/46B758F7", "inventory"), keys)
         assertEquals(listOf("devices", "events"), catalogue.find("device", "scan").invalidates(""))
     }
+
+    @Test
+    fun settingsChangesAreOfferedByTypeAndSentAsPatch() {
+        val plate = catalogue.forDevice("surge_plate", listOf("travel", "attach")).map { it.name }
+        assertTrue(plate.toString(), "taxi_on" in plate && "taxi_off" in plate && "attach" in plate)
+        assertTrue("other types do not get them", catalogue.forDevice("surge_carrier", null).none { it.name.startsWith("taxi") })
+        val r = catalogue.find("device", "taxi_on").build("7FE981A0", emptyMap())
+        assertEquals("PATCH", r.method)
+        assertEquals("""{"configuration":{"add_tags":["taxi"]}}""", r.body.toString())
+    }
 }
