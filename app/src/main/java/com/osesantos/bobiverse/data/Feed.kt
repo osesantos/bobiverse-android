@@ -128,6 +128,21 @@ class Feed(
         return f.data?.obj()?.objs("devices")?.map { Device(it.str("device_code"), it.str("device_type"), it.str("location")) to it.str("owner_name") } to f.error
     }
 
+    /** The shop directory over the relay network, asked through one of your replicants. */
+    suspend fun shops(replicant: String) = api.get("traders/$replicant", "/v1/replicants/$replicant/traders", ttlMs = Ttl.DEVICES).let { f -> f.data?.let { shopsFrom(it.obj()) } to f.error }
+
+    suspend fun trades(controller: String) = api.get("trades/$controller", "/v1/devices/$controller/trades", ttlMs = Ttl.INVENTORY).let { f -> f.data?.let { tradesFrom(it.obj()) } to f.error }
+
+    suspend fun stations() = api.get("stations", "/v1/stations", ttlMs = Ttl.DEVICES).let { f -> f.data?.let { stationsFrom(it.obj()) } to f.error }
+
+    suspend fun station(slug: String) = api.get("station/$slug", "/v1/stations/$slug", ttlMs = Ttl.DEVICES).let { f -> f.data?.let { stationDetailFrom(it.obj()) } to f.error }
+
+    suspend fun board(slug: String) = api.get("board/$slug", "/v1/stations/$slug/jobs", ttlMs = Ttl.INVENTORY).let { f -> f.data?.let { boardFrom(it.obj()) } to f.error }
+
+    suspend fun myJobs() = api.get("jobs", "/v1/jobs", ttlMs = Ttl.INVENTORY).let { f -> f.data?.let { myJobsFrom(it.obj()) } to f.error }
+
+    suspend fun leaderboard() = api.get("leaderboard/mega", "/v1/leaderboards/megastructure", ttlMs = Ttl.SYSTEM).let { f -> f.data?.let { leaderboardFrom(it.obj()) } to f.error }
+
     /** One device's full status, read when its popup opens. */
     suspend fun deviceDetail(code: String): Pair<DeviceDetail?, String?> {
         val f = api.get("device/$code", "/v1/devices/$code", ttlMs = Ttl.REPLICANT)

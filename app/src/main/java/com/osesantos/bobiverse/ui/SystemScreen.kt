@@ -47,6 +47,7 @@ fun SystemScreen(
     onRefresh: () -> Unit = {},
     onEvents: (String) -> Unit = {},
     onNearby: (com.osesantos.bobiverse.data.Device, String) -> Unit = { _, _ -> },
+    onContribute: (location: String, devices: String) -> Unit = { _, _ -> },
     onTravel: (String, Boolean) -> Unit = { _, _ -> },
 ) {
     val sys = state.system
@@ -80,6 +81,12 @@ fun SystemScreen(
                             BodyPanel(it, state.details[it.designation], it.designation in state.reading, snap, now)
                             Row(Modifier.padding(top = 8.dp)) {
                                 HudButton("TRAVEL HERE ›", "travel-${it.designation}") { onTravel(it.designation, !sys.scanned) }
+                                state.details[it.designation]?.mega?.let { m ->
+                                    // Prefill your devices here of the types the structure still needs.
+                                    val wanted = m.needs.filter { (_, got, need) -> got < need }.map { n -> n.first }.toSet()
+                                    val here = snap.replicants.flatMap { r -> r.devices }.filter { d -> d.location == it.designation && d.type in wanted }
+                                    HudButton("CONTRIBUTE ›", "contribute-${it.designation}") { onContribute(it.designation, here.joinToString(", ") { d -> d.code }) }
+                                }
                                 if (state.details[it.designation]?.mission?.isNotEmpty() == true) {
                                     HudButton("EVENTS HERE ›", "events-${it.designation}") { onEvents(it.designation) }
                                 }
@@ -142,6 +149,10 @@ private fun BodyPanel(b: Body, d: BodyDetails?, reading: Boolean, snap: Snapshot
     }
     (d?.obj ?: b.obj)?.let { ObjectFacts(it, snap, now) }
     d?.kuiper?.takeIf { it.isNotEmpty() }?.let { KuiperList(it, now) }
+    d?.mega?.let { m ->
+        Fact("structure", "${m.name} · %.0f%% built".format(m.progress * 100), Pal.Primary)
+        m.needs.forEach { (type, got, need) -> Fact(type.replace('_', ' '), "$got / $need", if (got >= need) Pal.Green else Pal.Fg) }
+    }
     if (b.density.isNotEmpty()) Fact("density", b.density)
     // One resource list: the body's scarcity once read, the system scan's levels until then, in the same place.
     val levels = d?.scarcity?.takeIf { it.isNotEmpty() } ?: b.resources

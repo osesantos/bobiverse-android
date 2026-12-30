@@ -79,7 +79,7 @@ fun DeviceBody(
 }
 
 @Composable
-private fun Tab(label: String, on: Boolean, tag: String, onClick: () -> Unit) = Text(
+fun Tab(label: String, on: Boolean, tag: String, onClick: () -> Unit) = Text(
     label, Modifier.tap(tag, onClick).padding(horizontal = 12.dp),
     style = Mono.copy(color = if (on) Pal.Bg else Pal.Muted, fontWeight = FontWeight.Bold).let { if (on) it.copy(background = Pal.Primary) else it },
 )

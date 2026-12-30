@@ -220,7 +220,7 @@ class MainViewModelTest {
     @Test
     fun logsAreReadOnlyWhenTheLogsTabOpens() = runBlocking {
         val v = ready()
-        v.openDevice("A1B2C3D4")
+        v.openDevice("A1B2C3D4").join() // it reads the device's full status; let that finish before counting
         v.deviceTab(false).join()
         assertTrue("DETAILS reads nothing", paths.none { it.endsWith("/logs") })
         v.deviceTab(true).join()

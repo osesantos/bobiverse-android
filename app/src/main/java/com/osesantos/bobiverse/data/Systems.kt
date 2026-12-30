@@ -90,6 +90,7 @@ data class BodyDetails(
     val mission: String = "",
     val obj: SpaceObject? = null,
     val kuiper: List<KuiperObject> = emptyList(),
+    val mega: Megastructure? = null,
 )
 
 /** The system part of GET /v1/locations/{star} (the same shape as a system scan). */
@@ -146,6 +147,7 @@ fun detailsFrom(code: String, r: JsonObject): BodyDetails {
         stock = stock,
         mission = r.o("location_event").str("title"),
         obj = (r["object"] as? JsonObject)?.let(::objectFrom),
+        mega = (r["megastructure"] as? JsonObject)?.let(::megastructureFrom),
         kuiper = (r.objs("kuiper_objects") + r.o("kuiper").objs("kuiper_objects")).map {
             KuiperObject(it.str("designation"), it.str("composition"), it.str("mass_class"), parseTime(it.str("discovered_at")))
         },

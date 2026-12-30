@@ -41,7 +41,7 @@ import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
-enum class Station(val label: String) { BRIDGE("BRIDGE"), FLEET("FLEET"), STARMAP("STARMAP"), COMMS("COMMS"), BLUEPRINTS("BLUEPRINTS") }
+enum class Station(val label: String) { BRIDGE("BRIDGE"), FLEET("FLEET"), STARMAP("STARMAP"), COMMS("COMMS"), BLUEPRINTS("BLUEPRINTS"), TRADE("TRADE") }
 
 /** The clock the screens animate by: ticks every second while shown. */
 @Composable
@@ -83,6 +83,7 @@ fun AppRoot(
                     SystemScreen(
                         sys, state.snapshot, now, vm::closeSystem, { vm.refreshSystem() }, { vm.openMissions(it) },
                         { d, owner -> vm.openCommands(nearbyMenu(vm.catalogue, state.snapshot, d, owner)) },
+                        onContribute = { loc, codes -> vm.openCommands(marketMenu(vm.catalogue, state.snapshot, "location", "contribute", loc, "megastructure $loc", loc, mapOf("devices" to codes))) },
                     ) { body, unscanned ->
                         vm.openCommands(travelMenu(vm.catalogue, state.snapshot, body, scanStar = if (unscanned) sys.star else ""))
                     }
@@ -102,6 +103,12 @@ fun AppRoot(
                         { vm.openCommands(missionMenu(vm.catalogue, state.snapshot, it)) }, state.older, { vm.loadOlder() }, { vm.markRead(it) },
                     )
                     Station.BLUEPRINTS -> BlueprintsScreen(state.snapshot) { rep, type -> vm.openCommands(printMenu(vm.catalogue, state.snapshot, rep, type)) }
+                    Station.TRADE -> {
+                        androidx.compose.runtime.LaunchedEffect(Unit) { if (state.trade == null) vm.openTrade() }
+                        TradeScreen(state.trade, state.snapshot, now, { vm.openTrade(it) }, { vm.openShop(it) }, { vm.openStation(it) }) { scope, name, target, label, loc, prefill ->
+                            vm.openCommands(marketMenu(vm.catalogue, state.snapshot, scope, name, target, label, loc, prefill))
+                        }
+                    }
                 }
             }
         }

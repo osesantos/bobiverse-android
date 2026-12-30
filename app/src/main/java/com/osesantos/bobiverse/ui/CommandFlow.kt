@@ -160,3 +160,13 @@ fun CmdState.review(): CmdState = try {
 } catch (e: CommandError) {
     copy(error = e.message.orEmpty())
 }
+
+/**
+ * One market or station command with its target filled in: buy a trade, take or hand in a job, contribute to a
+ * megastructure. The replicant is the one at [location] when there is one, for cache invalidation.
+ */
+fun marketMenu(cat: Catalogue, s: Snapshot, scope: String, name: String, target: String, label: String, location: String = "", prefill: Map<String, String> = emptyMap()): CmdState {
+    val r = s.replicants.firstOrNull { it.location == location } ?: s.replicants.firstOrNull()
+    val spec = cat.find(scope, name)
+    return CmdState("Target  $label", listOf(CmdEntry(spec, target, label, r?.code.orEmpty(), if (location.isEmpty()) "" else "at $location", location, r?.star.orEmpty(), prefill)))
+}

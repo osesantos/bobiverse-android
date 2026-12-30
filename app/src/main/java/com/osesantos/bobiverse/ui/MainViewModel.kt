@@ -38,6 +38,21 @@ data class SystemState(
     val refreshing: Boolean = false,
 )
 
+/** TRADE: the open section (SHOPS, STATIONS, MEGA) and what it has read; a shop or station is open when set. */
+data class TradeState(
+    val tab: String = "SHOPS",
+    val loading: Boolean = true,
+    val error: String = "",
+    val shops: List<com.osesantos.bobiverse.data.Shop>? = null,
+    val shop: com.osesantos.bobiverse.data.Shop? = null,
+    val trades: List<com.osesantos.bobiverse.data.Trade>? = null,
+    val stations: List<com.osesantos.bobiverse.data.Station>? = null,
+    val mine: com.osesantos.bobiverse.data.MyJobs? = null,
+    val station: com.osesantos.bobiverse.data.StationDetail? = null,
+    val board: List<com.osesantos.bobiverse.data.Job>? = null,
+    val leaders: List<String>? = null,
+)
+
 /** The device popup: which device, which tab, and its logs once the LOGS tab is opened. */
 data class DeviceView(
     val code: String,
@@ -77,6 +92,7 @@ data class UiState(
     val older: List<com.osesantos.bobiverse.data.Event> = emptyList(),
     /** The missions sheet: the body and its missions, null while they load. */
     val missions: Pair<String, List<com.osesantos.bobiverse.data.Mission>?>? = null,
+    val trade: TradeState? = null,
     /** A one-line note after a send, such as "stow sent to mining drone A1B2C3D4". */
     val flash: String = "",
     /** A station asked for from outside, such as a tapped notification; AppRoot opens it once. */
@@ -275,6 +291,42 @@ class MainViewModel(
     // ── commands ────────────────────────────────────────────────────────────────
 
     fun openCommands(menu: CmdState?) = _state.update { it.copy(cmd = menu) }
+
+    private fun trade(f: (TradeState) -> TradeState) = _state.update { st -> st.copy(trade = st.trade?.let(f)) }
+
+    /** Opens a TRADE section and reads it: the shop directory, the stations with your jobs, or the megastructure leaderboard. */
+    fun openTrade(tab: String = _state.value.trade?.tab ?: "SHOPS") = viewModelScope.launch {
+        _state.update { it.copy(trade = TradeState(tab)) }
+        when (tab) {
+            "SHOPS" -> _state.value.snapshot.replicants.firstOrNull()?.let { r ->
+                val (list, e) = feed.shops(r.code)
+                trade { it.copy(shops = list, error = e.orEmpty(), loading = false) }
+            } ?: trade { it.copy(loading = false, error = "no replicant to ask the relay network") }
+            "STATIONS" -> {
+                val (list, e) = feed.stations()
+                val (mine, _) = feed.myJobs()
+                trade { it.copy(stations = list, mine = mine, error = e.orEmpty(), loading = false) }
+            }
+            else -> feed.leaderboard().let { (l, e) -> trade { it.copy(leaders = l, error = e.orEmpty(), loading = false) } }
+        }
+    }
+
+    /** Opens a shop's trades; the game answers only with a replicant there, or a beacon or relay in its system. */
+    fun openShop(shop: com.osesantos.bobiverse.data.Shop?) = viewModelScope.launch {
+        trade { it.copy(shop = shop, trades = null, error = "") }
+        shop ?: return@launch
+        val (list, e) = feed.trades(shop.controller)
+        trade { if (it.shop == shop) it.copy(trades = list.orEmpty(), error = e.orEmpty()) else it }
+    }
+
+    /** Opens a station: reputation and contributors, and its job board (which needs a replicant on site). */
+    fun openStation(slug: String?) = viewModelScope.launch {
+        trade { it.copy(station = null, board = null, error = "") }
+        slug ?: return@launch
+        val (d, e) = feed.station(slug)
+        val (board, be) = feed.board(slug)
+        trade { it.copy(station = d, board = board.orEmpty(), error = (e ?: be).orEmpty()) }
+    }
 
     fun closeCommands() = _state.update { it.copy(cmd = null) }
 
