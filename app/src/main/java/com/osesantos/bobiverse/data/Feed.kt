@@ -88,6 +88,12 @@ class Feed(
         return f.data?.let { detailsFrom(code, it.obj()) } to f.error
     }
 
+    /** The latest 20 log entries of one device, newest first; read only while its LOGS tab is open. */
+    suspend fun deviceLogs(code: String): Pair<List<Event>, String?> {
+        val f = api.get("logs/$code", "/v1/devices/$code/logs", mapOf("latest" to "true", "limit" to "20"), Ttl.LOGS)
+        return f.data.obj().objs("events").map(::logEvent) to f.error
+    }
+
     /** The last star each replicant was in. Mid-surge the API reports no star, so the one it left is the origin. */
     @Synchronized
     fun origin(code: String, star: String): String {
@@ -109,8 +115,9 @@ fun deviceFrom(d: JsonObject): Pair<Device, String> {
     var activity = Activity.IDLE
     var resource = ""
     var task: Task? = null
+    var mined = 0
     when {
-        d["mining"] is JsonObject -> d.o("mining").let { activity = Activity.MINING; resource = it.str("resource_type") }
+        d["mining"] is JsonObject -> d.o("mining").let { activity = Activity.MINING; resource = it.str("resource_type"); mined = it.num("quantity_mined")?.toInt() ?: 0 }
         d["travel"] is JsonObject -> d.o("travel").let {
             activity = Activity.TRAVELING
             task = task("travel → " + it.str("destination"), it.str("departed_at").ifEmpty { it.str("started_at") }, it.str("arrives_at"))
@@ -127,7 +134,9 @@ fun deviceFrom(d: JsonObject): Pair<Device, String> {
         resource = resource, status = d.str("status"), capacity = d.num("operational_capacity")?.let(::normalise),
         features = d.strings("features").orEmpty(), commands = d.strings("available_commands"),
         cargoUsed = d.num("cargo_used")?.toInt() ?: 0, cargoCap = d.num("cargo_capacity")?.toInt() ?: 0,
-        task = task, directive = d.str("ami_directive_status"),
+        task = task, directive = d.str("ami_directive_status"), mined = mined,
+        stowUsed = d.num("stow_used")?.toInt() ?: 0, stowCap = d.num("stow_capacity")?.toInt() ?: 0,
+        tags = d.strings("tags").orEmpty(), description = d.str("short_description"),
     ) to d.str("replicant_code")
 }
 
@@ -158,6 +167,18 @@ fun eventFrom(e: JsonObject, zone: ZoneId = ZoneId.systemDefault()): Event {
         star = e.str("star"), location = e.str("location"), summary = eventSummary(e.str("event"), p, zone),
         detail = eventDetail(e.str("event"), p, zone), fields = eventFields(e.str("replicant_code"), e.str("star"), e.str("location"), p),
         messageId = p.num("message_id")?.toLong()?.takeIf { it > 0 } ?: 0, createdAt = parseTime(e.str("created_at")),
+    )
+}
+
+/** A device log entry as an event: its message is the summary and heads the detail. */
+fun logEvent(e: JsonObject): Event {
+    val p = e.o("payload")
+    val d = eventDetail("", p)
+    val msg = e.str("message")
+    return Event(
+        id = scalar(e["id"]).orEmpty(), name = e.str("event_type"), category = "device", deviceCode = e.str("device_code"),
+        summary = msg.ifEmpty { eventSummary("", p) }, detail = listOf(msg, d).filter { it.isNotEmpty() }.joinToString("\n\n"),
+        fields = eventFields("", "", "", p), createdAt = parseTime(e.str("created_at")),
     )
 }
 

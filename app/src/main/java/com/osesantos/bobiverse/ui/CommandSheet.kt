@@ -69,13 +69,13 @@ fun CommandBody(
         Stage.PICK -> {
             if (c.entries.isEmpty()) Text("nothing this unit can do from here yet", style = Mono.copy(color = Pal.Muted))
             c.entries.forEach { en ->
-                Column(Modifier.fillMaxWidth().clickable { onPick(en) }.padding(vertical = 8.dp).testTag("cmd-${en.spec.title}-${en.target}")) {
+                Column(Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable { onPick(en) }.padding(vertical = 10.dp).testTag("cmd-${en.spec.title}-${en.target}")) {
                     Row {
                         Text(en.spec.title, style = Mono.copy(fontWeight = FontWeight.Bold))
                         Spacer(Modifier.padding(horizontal = 4.dp))
-                        Text(en.spec.tier, style = Mono.copy(color = tierColor(en.spec.tier), fontSize = 12.sp))
+                        Text(en.spec.tier, style = Mono.copy(color = tierColor(en.spec.tier), fontSize = Small))
                     }
-                    Text(listOf(en.label, en.note).filter { it.isNotEmpty() }.joinToString(" · ").ifEmpty { en.spec.summary }, style = Mono.copy(color = Pal.Muted, fontSize = 12.sp))
+                    Text(listOf(en.label, en.note).filter { it.isNotEmpty() }.joinToString(" · ").ifEmpty { en.spec.summary }, style = Mono.copy(color = Pal.Muted, fontSize = Small))
                 }
             }
         }
@@ -89,10 +89,10 @@ fun CommandBody(
                         val on = c.args[a.name].orEmpty() == o.value
                         Column(
                             Modifier.border(1.dp, if (on) Pal.Primary else Pal.Border, RoundedCornerShape(6.dp)).clickable { onArg(a.name, o.value) }
-                                .padding(horizontal = 10.dp, vertical = 6.dp).testTag("choice-${a.name}-${o.value}"),
+                                .heightIn(min = 48.dp).padding(horizontal = 12.dp, vertical = 8.dp).testTag("choice-${a.name}-${o.value}"),
                         ) {
                             Text(o.value.ifEmpty { o.label }, style = Mono.copy(color = if (on) Pal.Primary else Pal.Fg, fontWeight = if (on) FontWeight.Bold else FontWeight.Normal))
-                            if (o.value.isNotEmpty() && o.label != o.value) Text(o.label, style = Mono.copy(color = Pal.Muted, fontSize = 11.sp))
+                            if (o.value.isNotEmpty() && o.label != o.value) Text(o.label, style = Mono.copy(color = Pal.Muted, fontSize = Tiny))
                         }
                     }
                 } else OutlinedTextField(
@@ -110,7 +110,7 @@ fun CommandBody(
             Text(c.request.toString(), Modifier.padding(vertical = 4.dp).testTag("request"), style = Mono)
             if (e!!.spec.preview) {
                 Text("Dry run", Modifier.padding(top = 8.dp), style = Mono.copy(color = Pal.Muted))
-                Text(c.preview.ifEmpty { if (c.busy) "◐ asking the game…" else "—" }, style = Mono.copy(color = Pal.Aqua, fontSize = 12.sp))
+                Text(c.preview.ifEmpty { if (c.busy) "◐ asking the game…" else "—" }, style = Mono.copy(color = Pal.Aqua, fontSize = Small))
             }
             var typed by remember { mutableStateOf("") }
             if (c.tier == "irreversible") OutlinedTextField(
@@ -124,7 +124,7 @@ fun CommandBody(
             Title(c)
             if (c.error.isEmpty()) Text("✔ ${e!!.spec.title} sent", style = Mono.copy(color = Pal.Green, fontWeight = FontWeight.Bold))
             Error(c.error)
-            if (c.result.isNotEmpty()) Text(c.result, Modifier.padding(top = 6.dp), style = Mono.copy(fontSize = 12.sp))
+            if (c.result.isNotEmpty()) Text(c.result, Modifier.padding(top = 6.dp), style = Mono.copy(fontSize = Small))
             TextButton(onClick = onClose, Modifier.testTag("close")) { Text("Close", style = Mono.copy(color = Pal.Primary)) }
         }
     }
@@ -136,10 +136,10 @@ private fun Title(c: CmdState) = Column {
     Row {
         Text(e.spec.title, style = Mono.copy(fontWeight = FontWeight.Bold))
         Spacer(Modifier.padding(horizontal = 4.dp))
-        Text(c.tier, style = Mono.copy(color = tierColor(c.tier), fontSize = 12.sp))
+        Text(c.tier, style = Mono.copy(color = tierColor(c.tier), fontSize = Small))
     }
-    Text(e.spec.summary, style = Mono.copy(color = Pal.Muted, fontSize = 12.sp))
-    Text("→ ${e.label}", Modifier.padding(bottom = 6.dp), style = Mono.copy(color = Pal.Muted, fontSize = 12.sp))
+    Text(e.spec.summary, style = Mono.copy(color = Pal.Muted, fontSize = Small))
+    Text("→ ${e.label}", Modifier.padding(bottom = 6.dp), style = Mono.copy(color = Pal.Muted, fontSize = Small))
 }
 
 @Composable

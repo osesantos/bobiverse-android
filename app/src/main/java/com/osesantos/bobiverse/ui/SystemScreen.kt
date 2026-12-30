@@ -43,7 +43,7 @@ fun SystemScreen(state: SystemState, snap: Snapshot, now: Instant, onBack: () ->
     var pick by rememberSaveable(state.star) { mutableStateOf(0) }
     Column(Modifier.fillMaxSize().testTag("system")) {
         Row(Modifier.padding(vertical = 6.dp)) {
-            Text("‹ STARMAP", Modifier.clickable(onClick = onBack).padding(end = 12.dp), style = Mono.copy(color = Pal.Primary, fontWeight = FontWeight.Bold))
+            Text("‹ STARMAP", Modifier.tap("back", onBack).padding(end = 12.dp), style = Mono.copy(color = Pal.Primary, fontWeight = FontWeight.Bold))
             Text("SYSTEM · ${state.star}" + (sys?.spectral?.takeIf { it.isNotEmpty() }?.let { " · $it-type" } ?: ""), style = Mono.copy(fontWeight = FontWeight.Bold))
         }
         when {
@@ -57,8 +57,8 @@ fun SystemScreen(state: SystemState, snap: Snapshot, now: Instant, onBack: () ->
                         val b = sys.bodies[j]
                         Text(
                             short(b), Modifier.padding(end = 6.dp).border(1.dp, if (j == i) Pal.Primary else Pal.Border, RoundedCornerShape(4.dp))
-                                .clickable { pick = j }.padding(horizontal = 8.dp, vertical = 4.dp).testTag("body-${b.designation}"),
-                            style = Mono.copy(color = if (j == i) Pal.Primary else Pal.Fg, fontSize = 12.sp),
+                                .clickable { pick = j }.padding(horizontal = 12.dp, vertical = 12.dp).testTag("body-${b.designation}"),
+                            style = Mono.copy(color = if (j == i) Pal.Primary else Pal.Fg, fontSize = Small),
                         )
                     }
                 }
@@ -66,7 +66,7 @@ fun SystemScreen(state: SystemState, snap: Snapshot, now: Instant, onBack: () ->
                     item {
                         sys.bodies.getOrNull(i)?.let {
                             BodyPanel(it, state.details[it.designation], it.designation in state.reading, snap)
-                            Row(Modifier.padding(top = 8.dp)) { Button("TRAVEL HERE ›", "travel-${it.designation}") { onTravel(it.designation, !sys.scanned) } }
+                            Row(Modifier.padding(top = 8.dp)) { HudButton("TRAVEL HERE ›", "travel-${it.designation}") { onTravel(it.designation, !sys.scanned) } }
                         }
                     }
                     item { SystemPanel(sys) }
@@ -128,10 +128,10 @@ private fun BodyPanel(b: Body, d: BodyDetails?, reading: Boolean, snap: Snapshot
         if (det.moons.isNotEmpty()) Fact("moons", det.moons.joinToString(", "))
         if (det.sites.isNotEmpty()) Text("sites · left", Modifier.padding(top = 6.dp), style = Mono.copy(color = Pal.Muted))
         det.sites.forEach { site ->
-            Text(site.code + if (site.kind.isNotEmpty()) " · ${site.kind}" else "", style = Mono.copy(fontSize = 12.sp))
+            Text(site.code + if (site.kind.isNotEmpty()) " · ${site.kind}" else "", style = Mono.copy(fontSize = Small))
             site.resources.forEach { r ->
                 Row {
-                    Text(r.resource, Modifier.width(100.dp), style = Mono.copy(color = Pal.Muted))
+                    Text(r.resource, Modifier.width(LabelW), style = Mono.copy(color = Pal.Muted))
                     r.left?.let { left ->
                         val n = kotlin.math.ceil(left * 5).toInt().coerceIn(0, 5)
                         Text("▰".repeat(n), style = Mono.copy(color = Pal.level(left)))
@@ -153,7 +153,7 @@ private val LEVELS = listOf("scarce", "low", "moderate", "high", "rich")
 
 @Composable
 private fun LevelRow(resource: String, level: String) = Row {
-    Text(resource, Modifier.width(100.dp), style = Mono.copy(color = Pal.Muted))
+    Text(resource, Modifier.width(LabelW), style = Mono.copy(color = Pal.Muted))
     val n = LEVELS.indexOf(level) + 1
     if (n > 0) {
         Text("▰".repeat(n), style = Mono.copy(color = Pal.level(n / 5.0)))

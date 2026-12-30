@@ -1,0 +1,138 @@
+package com.osesantos.bobiverse.ui
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import com.osesantos.bobiverse.data.Catalogue
+import com.osesantos.bobiverse.data.Device
+import java.time.Instant
+
+/** bobctl's device popup: DETAILS and LOGS tabs, with ACTIONS opening the device's commands. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun DevicePopup(view: DeviceView, d: Device, owner: String, catalogue: Catalogue, now: Instant, vm: MainViewModel, onActions: () -> Unit) {
+    ModalBottomSheet(onDismissRequest = vm::closeDevice, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = Pal.Bg) {
+        DeviceBody(view, d, owner, catalogue, now, { vm.deviceTab(it) }, { vm.deviceTab(true, refresh = true) }, onActions)
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun DeviceBody(
+    view: DeviceView,
+    d: Device,
+    owner: String,
+    catalogue: Catalogue,
+    now: Instant,
+    onTab: (Boolean) -> Unit,
+    onRefreshLogs: () -> Unit,
+    onActions: () -> Unit,
+) = Column(Modifier.fillMaxWidth().heightIn(max = 680.dp).verticalScroll(rememberScrollState()).padding(16.dp).testTag("device-popup")) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text("${d.activity.glyph} ", style = Mono.copy(color = activityColor(d.activity)))
+        Text("${d.type.replace('_', ' ')} ${d.code}", Modifier.weight(1f), style = Mono.copy(color = Pal.Primary, fontWeight = FontWeight.Bold))
+        if (d.host) Text("⬢ host", style = Mono.copy(color = Pal.Primary))
+    }
+    Text(owner, style = Mono.copy(color = Pal.Muted, fontSize = Small))
+    Row(Modifier.padding(vertical = 8.dp)) {
+        Tab("DETAILS", !view.logsTab, "tab-details") { onTab(false) }
+        Tab("LOGS", view.logsTab, "tab-logs") { onTab(true) }
+        Spacer(Modifier.weight(1f))
+        if (!d.host) HudButton("ACTIONS ›", "device-actions", onActions)
+    }
+    if (!view.logsTab) Details(d, catalogue, now) else Logs(view, now, onRefreshLogs)
+}
+
+@Composable
+private fun Tab(label: String, on: Boolean, tag: String, onClick: () -> Unit) = Text(
+    label, Modifier.tap(tag, onClick).padding(horizontal = 12.dp),
+    style = Mono.copy(color = if (on) Pal.Bg else Pal.Muted, fontWeight = FontWeight.Bold).let { if (on) it.copy(background = Pal.Primary) else it },
+)
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun Details(d: Device, catalogue: Catalogue, now: Instant) {
+    Fact("status", "${d.activity.glyph} ${d.status.ifEmpty { d.activity.word }}", activityColor(d.activity))
+    Fact("location", d.location.ifEmpty { "—" }, Pal.Blue)
+    Row(Modifier.padding(vertical = 2.dp)) {
+        Text("condition", Modifier.width(LabelW), style = Mono.copy(color = Pal.Muted))
+        Gauge(d.capacity, 10)
+    }
+    d.task?.takeIf { it.end.isAfter(now) }?.let { TaskLine(it, now) }
+    if (d.activity == com.osesantos.bobiverse.data.Activity.MINING) Fact("mining", "${d.resource} · ${d.mined} mined this run")
+    else if (d.resource.isNotEmpty()) Fact("working", d.resource)
+    if (d.cargoCap > 0) Bar("cargo", d.cargoUsed, d.cargoCap, "")
+    if (d.stowCap > 0) Bar("hold", d.stowUsed, d.stowCap, " devices")
+    val directive = listOf(d.directiveName, d.directive).filter { it.isNotEmpty() }.joinToString(" · ")
+    if (directive.isNotEmpty()) Fact("directive", directive)
+    if (d.manager.isNotEmpty()) Fact("managed by", "↳ ${d.manager}", Pal.Blue)
+    Chips("features", d.features) { Pal.Fg }
+    d.commands?.let { cmds ->
+        val sendable = catalogue.forDevice(d.type, cmds).map { it.name }.toSet() intersect M2_DEVICE
+        Chips("commands", cmds) { if (it in sendable) Pal.Fg else Pal.Muted }
+        Text("bright ones are in ACTIONS", Modifier.padding(start = LabelW), style = Mono.copy(color = Pal.Muted, fontSize = Small))
+    }
+    Chips("tags", d.tags) { Pal.Primary }
+    if (d.description.isNotEmpty()) Text(d.description, Modifier.padding(top = 8.dp), style = Mono.copy(color = Pal.Muted))
+}
+
+@Composable
+private fun Bar(label: String, used: Int, cap: Int, unit: String) = Row(Modifier.padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+    Text(label, Modifier.width(LabelW), style = Mono.copy(color = Pal.Muted))
+    LinearProgressIndicator({ used.toFloat() / cap }, Modifier.width(120.dp), color = Pal.Aqua, trackColor = Pal.Panel, drawStopIndicator = {})
+    Text("  $used/$cap$unit", style = Mono)
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun Chips(label: String, items: List<String>, color: (String) -> androidx.compose.ui.graphics.Color) {
+    if (items.isEmpty()) return
+    Row(Modifier.padding(vertical = 2.dp)) {
+        Text(label, Modifier.width(LabelW), style = Mono.copy(color = Pal.Muted))
+        FlowRow(Modifier.weight(1f)) { items.forEach { Text("$it  ", style = Mono.copy(color = color(it))) } }
+    }
+}
+
+@Composable
+private fun Logs(view: DeviceView, now: Instant, onRefresh: () -> Unit) {
+    var open by rememberSaveable { mutableStateOf("") }
+    Row {
+        Text(view.logs?.let { "${it.size} latest entries" } ?: "◐ reading logs…", Modifier.weight(1f).padding(top = 12.dp), style = Mono.copy(color = Pal.Muted))
+        HudButton("REFRESH", "logs-refresh", onRefresh)
+    }
+    if (view.error.isNotEmpty()) Text("✘ ${view.error}", style = Mono.copy(color = Pal.Red))
+    view.logs?.forEach { e ->
+        Column(Modifier.fillMaxWidth().clickable { open = if (open == e.id) "" else e.id }.padding(vertical = 6.dp)) {
+            Row {
+                Text("%4s ".format(ago(now, e.createdAt)), style = Mono.copy(color = Pal.Muted, fontSize = Small))
+                Text(e.name, style = Mono.copy(color = Pal.Primary, fontSize = Small))
+            }
+            Text(e.summary, Modifier.padding(start = 44.dp), style = Mono)
+            if (open == e.id && e.detail.isNotEmpty()) Text(e.detail, Modifier.padding(start = 44.dp, top = 4.dp), style = Mono.copy(color = Pal.Muted, fontSize = Small))
+        }
+    }
+}

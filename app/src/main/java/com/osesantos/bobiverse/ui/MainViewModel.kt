@@ -33,6 +33,14 @@ data class SystemState(
     val reading: Set<String> = emptySet(),
 )
 
+/** The device popup: which device, which tab, and its logs once the LOGS tab is opened. */
+data class DeviceView(
+    val code: String,
+    val logsTab: Boolean = false,
+    val logs: List<com.osesantos.bobiverse.data.Event>? = null,
+    val error: String = "",
+)
+
 data class UiState(
     val hasToken: Boolean,
     val checking: Boolean = false,
@@ -42,6 +50,7 @@ data class UiState(
     val banner: Alert? = null,
     val system: SystemState? = null,
     val cmd: CmdState? = null,
+    val device: DeviceView? = null,
     /** A one-line note after a send, such as "stow sent to mining drone A1B2C3D4". */
     val flash: String = "",
 )
@@ -118,6 +127,22 @@ class MainViewModel(
     }
 
     fun closeSystem() = _state.update { it.copy(system = null) }
+
+    // ── device popup ───────────────────────────────────────────────────────────
+
+    fun openDevice(code: String) = _state.update { it.copy(device = DeviceView(code)) }
+
+    fun closeDevice() = _state.update { it.copy(device = null) }
+
+    /** Switches tabs; the logs are read only when LOGS opens, and again on [refresh]. */
+    fun deviceTab(logs: Boolean, refresh: Boolean = false) = viewModelScope.launch {
+        val code = _state.value.device?.code ?: return@launch
+        _state.update { it.copy(device = it.device?.copy(logsTab = logs)) }
+        if (!logs) return@launch
+        if (refresh) api.invalidate("logs/$code")
+        val (entries, error) = feed.deviceLogs(code)
+        _state.update { st -> st.copy(device = st.device?.takeIf { it.code == code }?.copy(logs = entries, error = error.orEmpty())) }
+    }
 
     // ── commands ────────────────────────────────────────────────────────────────
 

@@ -66,6 +66,7 @@ class MainViewModelTest {
                     path == "/v1/events" -> JsonObject(mapOf("events" to JsonArray(events))).toString()
                     path == "/v1/locations/CORJORYX" -> res("fixtures/scan-corjoryx.json")
                     path.startsWith("/v1/locations/") -> """{"location":"${path.substringAfterLast('/')}"}"""
+                    path.endsWith("/logs") -> res("fixtures/docs-logs.json").also { check(request.url.queryParameter("latest") == "true" && request.url.queryParameter("limit") == "20") }
                     else -> fixtures[path]?.toString() ?: return MockResponse(code = 404)
                 }
                 return MockResponse(body = body)
@@ -213,5 +214,20 @@ class MainViewModelTest {
         assertEquals(Stage.FORM, v.cmd().stage)
         assertEquals("unknown resource \"gold\"", v.cmd().error)
         assertTrue(posts.isEmpty())
+    }
+
+    @Test
+    fun logsAreReadOnlyWhenTheLogsTabOpens() = runBlocking {
+        val v = ready()
+        v.openDevice("A1B2C3D4")
+        v.deviceTab(false).join()
+        assertTrue("DETAILS reads nothing", paths.none { it.endsWith("/logs") })
+        v.deviceTab(true).join()
+        assertEquals(listOf("/v1/devices/A1B2C3D4/logs"), paths.filter { it.endsWith("/logs") })
+        assertEquals("Arrived at object MUROPE-OBJ-1", v.state.value.device!!.logs!!.first().summary)
+        v.deviceTab(true).join()
+        assertEquals("reopening within 15 s comes from the cache", 1, paths.count { it.endsWith("/logs") })
+        v.deviceTab(true, refresh = true).join()
+        assertEquals("REFRESH reads again", 2, paths.count { it.endsWith("/logs") })
     }
 }

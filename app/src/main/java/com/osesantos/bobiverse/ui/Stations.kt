@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
@@ -48,7 +49,7 @@ fun TaskLine(task: Task?, now: Instant) {
     if (task == null) return
     val left = Duration.between(now, task.end).seconds.coerceAtLeast(0)
     Column(Modifier.padding(top = 4.dp)) {
-        Text("${task.label}  T-%02d:%02d".format(left / 60, left % 60), style = Mono.copy(color = Pal.Blue, fontSize = 12.sp))
+        Text("${task.label}  T-%02d:%02d".format(left / 60, left % 60), style = Mono.copy(color = Pal.Blue, fontSize = Small))
         LinearProgressIndicator(
             progress = { task.progress(now).toFloat() }, Modifier.fillMaxWidth().padding(top = 2.dp),
             color = Pal.Blue, trackColor = Pal.Panel, drawStopIndicator = {},
@@ -59,7 +60,7 @@ fun TaskLine(task: Task?, now: Instant) {
 /** The ⋯ button that opens a unit's commands, bobctl's `a`. */
 @Composable
 fun Actions(tag: String, onClick: () -> Unit) =
-    Text(" ⋯ ", Modifier.clickable(onClick = onClick).padding(horizontal = 6.dp).testTag(tag), style = Mono.copy(color = Pal.Primary, fontWeight = FontWeight.Bold))
+    Text("⋯", Modifier.tap(tag, onClick), style = Mono.copy(color = Pal.Primary, fontWeight = FontWeight.Bold, fontSize = 22.sp))
 
 fun ago(now: Instant, t: Instant?): String = t?.let { duration(Duration.between(it, now).seconds.coerceAtLeast(0)) }.orEmpty()
 
@@ -115,7 +116,7 @@ private fun VesselCard(r: Replicant, s: Snapshot, now: Instant) = Column(Modifie
     }
     Fact("where", where.ifEmpty { "—" })
     Row(Modifier.padding(vertical = 1.dp)) {
-        Text("hull", Modifier.width(100.dp), style = Mono.copy(color = Pal.Muted))
+        Text("hull", Modifier.width(LabelW), style = Mono.copy(color = Pal.Muted))
         Gauge(r.hull, 8)
     }
     Fact("devices", r.devices.size.toString())
@@ -126,20 +127,20 @@ private fun VesselCard(r: Replicant, s: Snapshot, now: Instant) = Column(Modifie
 }
 
 @Composable
-fun FleetScreen(s: Snapshot, now: Instant, onReplicant: (String) -> Unit = {}, onDevice: (String) -> Unit = {}) {
+fun FleetScreen(s: Snapshot, now: Instant, onReplicant: (String) -> Unit = {}, onDevice: (String) -> Unit = {}, onInfo: (String) -> Unit = {}) {
     var open by rememberSaveable { mutableStateOf(s.replicants.firstOrNull()?.code.orEmpty()) }
     LazyColumn(Modifier.fillMaxSize().testTag("fleet")) {
         s.replicants.forEach { r ->
             item(r.code) {
                 HudPanel("${r.name.uppercase()} · ${r.code}", Modifier.clickable { open = if (open == r.code) "" else r.code }, focused = open == r.code) {
-                    Row {
+                    Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                         Text("${r.activity.glyph} ${r.activity.word}", style = Mono.copy(color = activityColor(r.activity)))
                         Spacer(Modifier.weight(1f))
                         Gauge(r.hull)
                         Actions("vessel-${r.code}") { onReplicant(r.code) }
                     }
-                    if (open == r.code) r.devices.forEach { d -> DeviceRow(d, now) { onDevice(d.code) } }
-                    else Text("${r.devices.size} devices · tap to open", style = Mono.copy(color = Pal.Muted, fontSize = 11.sp))
+                    if (open == r.code) r.devices.forEach { d -> DeviceRow(d, now, { onInfo(d.code) }) { onDevice(d.code) } }
+                    else Text("${r.devices.size} devices · tap to open", style = Mono.copy(color = Pal.Muted, fontSize = Tiny))
                 }
             }
         }
@@ -147,8 +148,8 @@ fun FleetScreen(s: Snapshot, now: Instant, onReplicant: (String) -> Unit = {}, o
 }
 
 @Composable
-fun DeviceRow(d: Device, now: Instant, onActions: () -> Unit = {}) = Column(Modifier.fillMaxWidth().padding(vertical = 5.dp).testTag("device-${d.code}")) {
-    Row {
+fun DeviceRow(d: Device, now: Instant, onInfo: () -> Unit = {}, onActions: () -> Unit = {}) = Column(Modifier.fillMaxWidth().clickable(onClick = onInfo).padding(vertical = 4.dp).testTag("device-${d.code}")) {
+    Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
         Text("${d.activity.glyph} ", style = Mono.copy(color = activityColor(d.activity)))
         Text(d.code, style = Mono.copy(fontWeight = FontWeight.Bold))
         Text("  ${d.type.replace('_', ' ')}", Modifier.weight(1f), style = Mono, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -156,7 +157,7 @@ fun DeviceRow(d: Device, now: Instant, onActions: () -> Unit = {}) = Column(Modi
         if (!d.host) Actions("device-actions-${d.code}", onActions)
     }
     Row(Modifier.padding(start = 18.dp)) {
-        Text(d.location.ifEmpty { "—" }, Modifier.weight(1f), style = Mono.copy(color = Pal.Muted, fontSize = 12.sp))
+        Text(d.location.ifEmpty { "—" }, Modifier.weight(1f), style = Mono.copy(color = Pal.Muted, fontSize = Small))
         Gauge(d.capacity)
     }
     val directive = when {
@@ -165,7 +166,7 @@ fun DeviceRow(d: Device, now: Instant, onActions: () -> Unit = {}) = Column(Modi
         else -> d.directive
     }
     val extra = listOf(d.resource, directive, if (d.cargoCap > 0) "cargo ${d.cargoUsed}/${d.cargoCap}" else "").filter { it.isNotEmpty() }
-    if (extra.isNotEmpty()) Text(extra.joinToString(" · "), Modifier.padding(start = 18.dp), style = Mono.copy(color = Pal.Aqua, fontSize = 12.sp))
+    if (extra.isNotEmpty()) Text(extra.joinToString(" · "), Modifier.padding(start = 18.dp), style = Mono.copy(color = Pal.Aqua, fontSize = Small))
     Row(Modifier.padding(start = 18.dp)) { TaskLine(d.task, now) }
 }
 
@@ -174,17 +175,17 @@ fun CommsScreen(s: Snapshot) {
     var open by rememberSaveable { mutableStateOf("") }
     val now = rememberNow()
     LazyColumn(Modifier.fillMaxSize().testTag("comms")) {
-        item { Text("${s.events.size} recent events · tap for details", Modifier.padding(vertical = 6.dp), style = Mono.copy(color = Pal.Muted, fontSize = 11.sp)) }
+        item { Text("${s.events.size} recent events · tap for details", Modifier.padding(vertical = 6.dp), style = Mono.copy(color = Pal.Muted, fontSize = Tiny)) }
         items(s.events, key = { it.id }) { e ->
-            Column(Modifier.fillMaxWidth().clickable { open = if (open == e.id) "" else e.id }.padding(vertical = 6.dp)) {
+            Column(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable { open = if (open == e.id) "" else e.id }.padding(vertical = 8.dp)) {
                 Row {
-                    Text("%4s ".format(ago(now, e.createdAt)), style = Mono.copy(color = Pal.Muted, fontSize = 12.sp))
+                    Text("%4s ".format(ago(now, e.createdAt)), style = Mono.copy(color = Pal.Muted, fontSize = Small))
                     Text("● ", style = Mono.copy(color = categoryColor(e.category)))
-                    Text(e.name, style = Mono.copy(color = categoryColor(e.category), fontSize = 12.sp))
+                    Text(e.name, style = Mono.copy(color = categoryColor(e.category), fontSize = Small))
                     Spacer(Modifier.weight(1f))
-                    Text(e.deviceCode, style = Mono.copy(color = Pal.Muted, fontSize = 12.sp))
+                    Text(e.deviceCode, style = Mono.copy(color = Pal.Muted, fontSize = Small))
                 }
-                Text(e.summary, Modifier.padding(start = 40.dp), style = Mono)
+                Text(e.summary, Modifier.padding(start = 44.dp), style = Mono)
                 if (open == e.id) HudPanel("TRANSMISSION", focused = true) {
                     e.fields.forEach { (k, v) -> Fact(k, v) }
                     if (e.detail.isNotEmpty()) Text(e.detail, Modifier.padding(top = 6.dp), style = Mono)

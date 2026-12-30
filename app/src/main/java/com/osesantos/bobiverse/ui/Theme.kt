@@ -1,6 +1,11 @@
 package com.osesantos.bobiverse.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.Alignment
+import androidx.compose.foundation.layout.wrapContentSize
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -47,7 +52,31 @@ object Pal {
     }
 }
 
-val Mono = TextStyle(fontFamily = FontFamily.Monospace, fontSize = 13.sp, color = Pal.Fg)
+/** Sized for thumbs: 15 sp body, 14 sp secondary, 13 sp for the densest labels. */
+val Mono = TextStyle(fontFamily = FontFamily.Monospace, fontSize = 15.sp, color = Pal.Fg)
+val Small = 14.sp
+val Tiny = 13.sp
+
+/** The label column of detail rows. */
+val LabelW = 116.dp
+
+/** At least Android's 48 dp touch target, with the content centred in it. Apply after the click handler. */
+fun Modifier.touchTarget() = sizeIn(minWidth = 48.dp, minHeight = 48.dp).wrapContentSize(Alignment.Center)
+
+/** A tappable element: the click and test tag cover the whole 48 dp target, not just the content inside it. */
+fun Modifier.tap(tag: String, onClick: () -> Unit) = clickable(onClick = onClick).testTag(tag).touchTarget()
+
+/** A small outlined HUD button with a full-size touch target. */
+@Composable
+fun HudButton(label: String, tag: String, onClick: () -> Unit) = Box(
+    Modifier.padding(end = 8.dp).tap(tag, onClick),
+    contentAlignment = Alignment.Center,
+) {
+    Text(
+        label, Modifier.border(1.dp, Pal.Primary, RoundedCornerShape(4.dp)).padding(horizontal = 12.dp, vertical = 8.dp),
+        style = Mono.copy(color = Pal.Primary, fontWeight = FontWeight.Bold),
+    )
+}
 
 @Composable
 fun BobTheme(content: @Composable () -> Unit) = MaterialTheme(
@@ -70,7 +99,7 @@ fun HudPanel(title: String, modifier: Modifier = Modifier, focused: Boolean = fa
         Text(
             " $title ",
             Modifier.padding(start = 12.dp).offset(y = (-8).dp).background(Pal.Bg),
-            style = Mono.copy(color = edge, fontWeight = FontWeight.Bold, fontSize = 12.sp),
+            style = Mono.copy(color = edge, fontWeight = FontWeight.Bold, fontSize = Small),
         )
     }
 }
@@ -92,7 +121,7 @@ fun Gauge(v: Double?, cells: Int = 5) {
 /** A label column and a value, like bobctl's detail rows. */
 @Composable
 fun Fact(label: String, value: String, color: Color = Pal.Fg) = Row(Modifier.padding(vertical = 1.dp)) {
-    Text(label, Modifier.width(96.dp), style = Mono.copy(color = Pal.Muted))
+    Text(label, Modifier.width(LabelW), style = Mono.copy(color = Pal.Muted))
     Spacer(Modifier.width(4.dp))
     Text(value, style = Mono.copy(color = color))
 }

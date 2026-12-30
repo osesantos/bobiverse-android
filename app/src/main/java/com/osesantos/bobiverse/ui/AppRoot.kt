@@ -61,6 +61,10 @@ fun AppRoot(state: UiState, vm: MainViewModel, now: Instant = rememberNow()) {
         var station by rememberSaveable { mutableStateOf(Station.BRIDGE) }
         Column(Modifier.fillMaxSize()) {
             TitleBar(state, now)
+            StationBar(station) {
+                station = it
+                vm.closeSystem()
+            }
             Box(Modifier.weight(1f).padding(horizontal = 10.dp)) {
                 val sys = state.system
                 if (sys != null) {
@@ -74,6 +78,7 @@ fun AppRoot(state: UiState, vm: MainViewModel, now: Instant = rememberNow()) {
                         state.snapshot, now,
                         onReplicant = { vm.openCommands(replicantMenu(vm.catalogue, state.snapshot, it)) },
                         onDevice = { vm.openCommands(deviceMenu(vm.catalogue, state.snapshot, it)) },
+                        onInfo = vm::openDevice,
                     )
                     Station.STARMAP -> StarmapScreen(state.snapshot, now, vm::openSystem) { star, dist ->
                         vm.openCommands(travelMenu(vm.catalogue, state.snapshot, star, dist))
@@ -81,9 +86,14 @@ fun AppRoot(state: UiState, vm: MainViewModel, now: Instant = rememberNow()) {
                     Station.COMMS -> CommsScreen(state.snapshot)
                 }
             }
-            StationBar(station) {
-                station = it
-                vm.closeSystem()
+        }
+        state.device?.let { view ->
+            val owner = state.snapshot.replicants.firstOrNull { r -> r.devices.any { it.code == view.code } }
+            owner?.devices?.first { it.code == view.code }?.let { d ->
+                DevicePopup(view, d, "${owner.name} · ${owner.star.ifEmpty { owner.from }}", vm.catalogue, now, vm) {
+                    vm.closeDevice()
+                    vm.openCommands(deviceMenu(vm.catalogue, state.snapshot, d.code))
+                }
             }
         }
         state.cmd?.let { CommandSheet(it, vm) }
@@ -93,14 +103,14 @@ fun AppRoot(state: UiState, vm: MainViewModel, now: Instant = rememberNow()) {
                 vm.clearFlash()
             }
             Text(
-                "✔ ${state.flash}", Modifier.align(Alignment.BottomCenter).padding(bottom = 64.dp).background(Pal.Panel, RoundedCornerShape(6.dp))
+                "✔ ${state.flash}", Modifier.align(Alignment.BottomCenter).padding(bottom = 24.dp).background(Pal.Panel, RoundedCornerShape(6.dp))
                     .padding(horizontal = 12.dp, vertical = 6.dp).testTag("flash"),
                 style = Mono.copy(color = Pal.Green),
             )
         }
         state.banner?.let { a ->
             Row(
-                Modifier.align(Alignment.TopCenter).padding(top = 40.dp, start = 12.dp, end = 12.dp).fillMaxWidth()
+                Modifier.align(Alignment.TopCenter).padding(top = 104.dp, start = 12.dp, end = 12.dp).fillMaxWidth()
                     .background(Pal.Panel, RoundedCornerShape(8.dp)).border(1.dp, kindColor(a.kind), RoundedCornerShape(8.dp))
                     .clickable(onClick = vm::dismissBanner).padding(12.dp).testTag("banner"),
             ) {
@@ -126,15 +136,15 @@ private fun TitleBar(state: UiState, now: Instant) {
     Row(Modifier.fillMaxWidth().background(Pal.Panel).padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Text("⬢ BOB-NET", style = Mono.copy(color = Pal.Primary, fontWeight = FontWeight.Bold))
         Spacer(Modifier.weight(1f))
-        Text(stardate, style = Mono.copy(color = Pal.Muted, fontSize = 11.sp))
+        Text(stardate, style = Mono.copy(color = Pal.Muted, fontSize = Tiny))
         Spacer(Modifier.padding(horizontal = 6.dp))
         val (glyph, color) = when {
             sync.rateLimited -> "◌ PAUSED" to Pal.Orange
             sync.connected -> "◉ LINK" to Pal.Green
             else -> "◎ LINK" to Pal.Red
         }
-        Text(glyph, style = Mono.copy(color = color, fontSize = 11.sp))
-        if (state.alerts.isNotEmpty()) Text("  ⚠ ${state.alerts.size}", style = Mono.copy(color = Pal.Red, fontSize = 11.sp))
+        Text(glyph, style = Mono.copy(color = color, fontSize = Tiny))
+        if (state.alerts.isNotEmpty()) Text("  ⚠ ${state.alerts.size}", style = Mono.copy(color = Pal.Red, fontSize = Tiny))
     }
 }
 
@@ -145,8 +155,8 @@ private fun StationBar(current: Station, onPick: (Station) -> Unit) {
             val on = s == current
             Text(
                 "${i + 1} ${s.label}",
-                Modifier.clickable { onPick(s) }.padding(horizontal = 6.dp, vertical = 8.dp).testTag("tab-${s.name}"),
-                style = Mono.copy(color = if (on) Pal.Bg else Pal.Muted, fontWeight = if (on) FontWeight.Bold else FontWeight.Normal, fontSize = 12.sp)
+                Modifier.tap("tab-${s.name}") { onPick(s) }.padding(horizontal = 8.dp, vertical = 6.dp),
+                style = Mono.copy(color = if (on) Pal.Bg else Pal.Muted, fontWeight = if (on) FontWeight.Bold else FontWeight.Normal, fontSize = Small)
                     .let { if (on) it.copy(background = Pal.Primary) else it },
             )
         }

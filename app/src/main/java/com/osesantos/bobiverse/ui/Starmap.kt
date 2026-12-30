@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
@@ -57,36 +58,28 @@ fun StarmapScreen(s: Snapshot, now: Instant, onOpenSystem: (String) -> Unit, onT
                 items(rows, key = { it.star.designation }) { row ->
                     val st = row.star
                     val on = st.designation == target
-                    Row(Modifier.fillMaxWidth().clickable { selected = st.designation }.padding(vertical = 4.dp)) {
+                    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable { selected = st.designation }, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                         Text(if (on) "▸ " else "  ", style = Mono.copy(color = Pal.Primary))
                         Text(glyph(st), style = Mono.copy(color = starColor(st)))
-                        Text(" ${st.designation}", Modifier.width(150.dp), style = Mono.copy(color = if (on) Pal.Primary else Pal.Fg, fontWeight = if (on) FontWeight.Bold else FontWeight.Normal))
+                        Text(" ${st.designation}", Modifier.width(160.dp), style = Mono.copy(color = if (on) Pal.Primary else Pal.Fg, fontWeight = if (on) FontWeight.Bold else FontWeight.Normal))
                         Text("%6.1f ly".format(row.dist), style = Mono.copy(color = Pal.Muted))
                         Spacer(Modifier.weight(1f))
                         val here = s.replicants.filter { it.star == st.designation || it.star.isEmpty() && it.from == st.designation }
                         if (here.isNotEmpty()) Text(
                             "▲ " + here.joinToString { r -> if (r.star.isEmpty()) "${r.name} → ${destStar(s.stars, r.destination).ifEmpty { r.destination }}" else r.name },
-                            style = Mono.copy(color = Pal.Blue, fontSize = 12.sp),
+                            style = Mono.copy(color = Pal.Blue, fontSize = Small),
                         )
                     }
                     if (on) Row(Modifier.padding(start = 24.dp, bottom = 6.dp)) {
-                        if (st.explored || st.visited) Button("OPEN SYSTEM ›", "open-${st.designation}") { onOpenSystem(st.designation) }
-                        else Text("uncharted · scan it when you arrive  ", Modifier.padding(top = 4.dp), style = Mono.copy(color = Pal.Muted, fontSize = 12.sp))
-                        if (row.dist > 0) Button("TRAVEL HERE ›", "travel-${st.designation}") { onTravel(st.designation, "%.1f ly".format(row.dist)) }
+                        if (st.explored || st.visited) HudButton("OPEN SYSTEM ›", "open-${st.designation}") { onOpenSystem(st.designation) }
+                        else Text("uncharted · scan it when you arrive  ", Modifier.padding(top = 14.dp), style = Mono.copy(color = Pal.Muted, fontSize = Small))
+                        if (row.dist > 0) HudButton("TRAVEL HERE ›", "travel-${st.designation}") { onTravel(st.designation, "%.1f ly".format(row.dist)) }
                     }
                 }
             }
         }
     }
 }
-
-/** A small outlined HUD button. */
-@Composable
-fun Button(label: String, tag: String, onClick: () -> Unit) = Text(
-    label, Modifier.padding(end = 8.dp).border(1.dp, Pal.Primary, RoundedCornerShape(4.dp)).clickable(onClick = onClick)
-        .padding(horizontal = 10.dp, vertical = 4.dp).testTag(tag),
-    style = Mono.copy(color = Pal.Primary, fontWeight = FontWeight.Bold),
-)
 
 private fun glyph(s: Star) = when {
     s.visited -> "◉"
@@ -130,7 +123,7 @@ private fun Galaxy(s: Snapshot, now: Instant, target: String, modifier: Modifier
             drawCircle(starColor(st), radius = if (st.visited || on) 6f else if (st.explored) 4.5f else 3f, center = p)
             if (on) drawCircle(Pal.Primary, radius = 13f, center = p, style = androidx.compose.ui.graphics.drawscope.Stroke(2f))
             if (st.designation in occupied) label(text, "▲", p + Offset(8f, -14f), Pal.Blue, 13)
-            if (st.visited || st.explored || on) label(text, st.designation, p + Offset(14f, -8f), if (on) Pal.Primary else Pal.Muted, 11)
+            if (st.visited || st.explored || on) label(text, st.designation, p + Offset(14f, -10f), if (on) Pal.Primary else Pal.Muted, 13)
         }
     }
 }

@@ -42,6 +42,12 @@ data class Device(
     val directiveName: String = "",
     /** The controller that adopted this device, from AMI digests. */
     val manager: String = "",
+    /** Units mined in the current run. */
+    val mined: Int = 0,
+    val stowUsed: Int = 0,
+    val stowCap: Int = 0,
+    val tags: List<String> = emptyList(),
+    val description: String = "",
 )
 
 data class Replicant(
