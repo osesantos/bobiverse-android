@@ -42,6 +42,12 @@ data class DeviceView(
     val logsTab: Boolean = false,
     val logs: List<com.osesantos.bobiverse.data.Event>? = null,
     val error: String = "",
+    /** The open tab: DETAILS, LOGS, NETWORK, TRAFFIC or RESEARCH. */
+    val tab: String = if (logsTab) "LOGS" else "DETAILS",
+    val detail: com.osesantos.bobiverse.data.DeviceDetail? = null,
+    val network: com.osesantos.bobiverse.data.Network? = null,
+    val traffic: List<com.osesantos.bobiverse.data.Traffic>? = null,
+    val topics: List<com.osesantos.bobiverse.data.Topic>? = null,
 )
 
 /** The inbox as loaded so far: pages are appended as you scroll for more. */
@@ -230,14 +236,31 @@ class MainViewModel(
 
     // ── device popup ───────────────────────────────────────────────────────────
 
-    fun openDevice(code: String) = _state.update { it.copy(device = DeviceView(code)) }
+    /** Opens a device's popup and reads its full status (queue, upkeep, hub status…) for DETAILS. */
+    fun openDevice(code: String) = viewModelScope.launch {
+        _state.update { it.copy(device = DeviceView(code)) }
+        val (detail, _) = feed.deviceDetail(code)
+        _state.update { st -> st.copy(device = st.device?.takeIf { it.code == code }?.copy(detail = detail)) }
+    }
+
+    /** Opens a type's extra tab and reads it: a relay's network, a beacon's traffic, an interface's research topics. */
+    fun showTab(name: String) = viewModelScope.launch {
+        val code = _state.value.device?.code ?: return@launch
+        _state.update { it.copy(device = it.device?.copy(tab = name, logsTab = name == "LOGS")) }
+        when (name) {
+            "LOGS" -> deviceTab(true).join()
+            "NETWORK" -> feed.network(code).let { (n, e) -> _state.update { st -> st.copy(device = st.device?.copy(network = n, error = e.orEmpty())) } }
+            "TRAFFIC" -> feed.traffic(code).let { (t, e) -> _state.update { st -> st.copy(device = st.device?.copy(traffic = t, error = e.orEmpty())) } }
+            "RESEARCH" -> feed.research(code).let { (t, e) -> _state.update { st -> st.copy(device = st.device?.copy(topics = t, error = e.orEmpty())) } }
+        }
+    }
 
     fun closeDevice() = _state.update { it.copy(device = null) }
 
     /** Switches tabs; the logs are read only when LOGS opens, and again on [refresh]. */
     fun deviceTab(logs: Boolean, refresh: Boolean = false) = viewModelScope.launch {
         val code = _state.value.device?.code ?: return@launch
-        _state.update { it.copy(device = it.device?.copy(logsTab = logs)) }
+        _state.update { it.copy(device = it.device?.copy(logsTab = logs, tab = if (logs) "LOGS" else "DETAILS")) }
         if (!logs) return@launch
         if (refresh) api.invalidate("logs/$code")
         val (entries, error) = feed.deviceLogs(code)

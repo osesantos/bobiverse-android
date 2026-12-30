@@ -122,6 +122,19 @@ class Feed(
         return Triple(list.sortedWith(compareByDescending<Message> { it.createdAt }.thenByDescending { it.id }), r.num("next_cursor")?.toLong(), f.error)
     }
 
+    /** One device's full status, read when its popup opens. */
+    suspend fun deviceDetail(code: String): Pair<DeviceDetail?, String?> {
+        val f = api.get("device/$code", "/v1/devices/$code", ttlMs = Ttl.REPLICANT)
+        return f.data?.let { deviceDetailFrom(it.obj()) } to f.error
+    }
+
+    suspend fun network(code: String) = api.get("network/$code", "/v1/devices/$code/network", ttlMs = Ttl.DEVICES).let { f -> f.data?.let { networkFrom(it.obj()) } to f.error }
+
+    suspend fun traffic(code: String) =
+        api.get("audit/$code", "/v1/devices/$code/audit", mapOf("latest" to "true", "limit" to "20"), Ttl.LOGS).let { f -> f.data?.let { trafficFrom(it.obj()) } to f.error }
+
+    suspend fun research(code: String) = api.get("research/$code", "/v1/devices/$code/research", ttlMs = Ttl.SYSTEM).let { f -> f.data?.let { topicsFrom(it.obj()) } to f.error }
+
     /** The missions discovered at one body. */
     suspend fun locationEvents(code: String): Pair<List<Mission>, String?> {
         val f = api.get("location-events/$code", "/v1/locations/$code/events", ttlMs = Ttl.SYSTEM)
