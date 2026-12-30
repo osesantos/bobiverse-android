@@ -70,7 +70,7 @@ fun AppRoot(state: UiState, vm: MainViewModel, now: Instant = rememberNow()) {
                 val sys = state.system
                 if (sys != null) {
                     BackHandler(onBack = vm::closeSystem)
-                    SystemScreen(sys, state.snapshot, now, vm::closeSystem, { vm.refreshSystem() }) { body, unscanned ->
+                    SystemScreen(sys, state.snapshot, now, vm::closeSystem, { vm.refreshSystem() }, { vm.openMissions(it) }) { body, unscanned ->
                         vm.openCommands(travelMenu(vm.catalogue, state.snapshot, body, scanStar = if (unscanned) sys.star else ""))
                     }
                 } else when (station) {
@@ -84,7 +84,7 @@ fun AppRoot(state: UiState, vm: MainViewModel, now: Instant = rememberNow()) {
                     Station.STARMAP -> StarmapScreen(state.snapshot, now, vm::openSystem) { star, dist ->
                         vm.openCommands(travelMenu(vm.catalogue, state.snapshot, star, dist))
                     }
-                    Station.COMMS -> CommsScreen(state.snapshot)
+                    Station.COMMS -> CommsScreen(state.snapshot) { vm.openCommands(missionMenu(vm.catalogue, state.snapshot, it)) }
                     Station.BLUEPRINTS -> BlueprintsScreen(state.snapshot) { rep, type -> vm.openCommands(printMenu(vm.catalogue, state.snapshot, rep, type)) }
                 }
             }
@@ -96,6 +96,12 @@ fun AppRoot(state: UiState, vm: MainViewModel, now: Instant = rememberNow()) {
                     vm.closeDevice()
                     vm.openCommands(deviceMenu(vm.catalogue, state.snapshot, d.code))
                 }
+            }
+        }
+        state.missions?.let { (loc, list) ->
+            MissionsSheet(loc, list, state.snapshot, vm::closeMissions) { m ->
+                vm.closeMissions()
+                vm.openCommands(missionMenu(vm.catalogue, state.snapshot, m))
             }
         }
         state.cmd?.let { CommandSheet(it, vm) }

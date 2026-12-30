@@ -53,6 +53,8 @@ data class UiState(
     val system: SystemState? = null,
     val cmd: CmdState? = null,
     val device: DeviceView? = null,
+    /** The missions sheet: the body and its missions, null while they load. */
+    val missions: Pair<String, List<com.osesantos.bobiverse.data.Mission>?>? = null,
     /** A one-line note after a send, such as "stow sent to mining drone A1B2C3D4". */
     val flash: String = "",
 )
@@ -157,6 +159,16 @@ class MainViewModel(
 
     fun closeSystem() = _state.update { it.copy(system = null) }
 
+    // ── missions ───────────────────────────────────────────────────────────────
+
+    fun openMissions(location: String) = viewModelScope.launch {
+        _state.update { it.copy(missions = location to null) }
+        val (list, _) = feed.locationEvents(location)
+        _state.update { st -> st.copy(missions = st.missions?.takeIf { it.first == location }?.let { location to list }) }
+    }
+
+    fun closeMissions() = _state.update { it.copy(missions = null) }
+
     // ── device popup ───────────────────────────────────────────────────────────
 
     fun openDevice(code: String) = _state.update { it.copy(device = DeviceView(code)) }
@@ -183,7 +195,24 @@ class MainViewModel(
 
     /** Opens a command's form with its prefill and loads the values its args can take. */
     fun pick(entry: CmdEntry) = viewModelScope.launch {
-        cmd { it.copy(stage = Stage.FORM, entry = entry, args = entry.prefill, choices = emptyMap(), error = "", preview = "", result = "", request = null) }
+        val s = _state.value.snapshot
+        val device = s.replicants.flatMap { it.devices }.firstOrNull { it.code == entry.target }
+        var args = entry.prefill
+        var stock = emptyMap<String, Int>()
+        var free = -1
+        if (entry.spec.name == "collect_resources" && device != null) {
+            // Collect is chosen per stocked resource, prefilled with the entry's amounts (or everything), limited to what fits.
+            stock = s.localInventory[device.location].orEmpty().filterValues { it > 0 }
+            if (device.cargoCap > 0) free = device.cargoCap - device.cargoUsed
+            val want = runCatching { com.osesantos.bobiverse.data.parseResources(args["resources"].orEmpty()) }.getOrDefault(emptyMap()).ifEmpty { stock }
+            args = args + ("resources" to com.osesantos.bobiverse.data.amounts(com.osesantos.bobiverse.data.fitCargo(want, stock, device)))
+        }
+        if (device != null && entry.spec.args.any { it.kind == "device_list" }) {
+            val star = s.replicants.first { r -> r.devices.any { it.code == device.code } }.star
+            val (_, ticked) = fleetChoices(s, star, device, entry.spec.name == "release")
+            args = args + entry.spec.args.filter { it.kind == "device_list" }.associate { it.name to ticked.sorted().joinToString(", ") }
+        }
+        cmd { it.copy(stage = Stage.FORM, entry = entry, args = args, choices = emptyMap(), error = "", preview = "", result = "", request = null, stock = stock, free = free) }
         if (entry.spec.args.isEmpty()) {
             toReview()
             return@launch
@@ -254,6 +283,9 @@ class MainViewModel(
                 a.kind == "resource" -> catalogue.resources.map { Choice(it) }
                 a.kind == "place" && e.star.isNotEmpty() -> places(e.star, e.location, e.prefill[a.name].orEmpty())
                 a.kind == "site" && e.location.isNotEmpty() -> listOf(Choice("", "any site")) + feed.details(e.location).first?.sites.orEmpty().map { Choice(it.code, it.kind) }
+                a.kind == "device_list" -> s.replicants.flatMap { it.devices }.firstOrNull { it.code == e.target }?.let { ctl ->
+                    fleetChoices(s, e.star, ctl, e.spec.name == "release").first.map { d -> Choice(d.code, d.type.replace('_', ' ') + " · " + d.activity.word + if (d.manager.isNotEmpty()) " · ↳ ${d.manager}" else "") }
+                }.orEmpty()
                 a.kind == "device_code" -> s.replicants.filter { it.star == e.star }.flatMap { it.devices }.filter { it.code != e.target }
                     .sortedBy { it.capacity ?: 2.0 }
                     .map { d -> Choice(d.code, d.type.replace('_', ' ') + (d.capacity?.let { " · ${(it * 100).toInt()}%" } ?: "")) }

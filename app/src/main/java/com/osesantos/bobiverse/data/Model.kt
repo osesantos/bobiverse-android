@@ -78,6 +78,8 @@ data class Event(
     val fields: List<Pair<String, String>> = emptyList(),
     val messageId: Long = 0,
     val createdAt: Instant? = null,
+    /** The location event this event found or finished, if any. */
+    val mission: Mission? = null,
 )
 
 data class Star(

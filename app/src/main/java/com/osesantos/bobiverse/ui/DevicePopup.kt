@@ -94,7 +94,7 @@ private fun Details(d: Device, catalogue: Catalogue, now: Instant, b: Blueprint?
     if (d.manager.isNotEmpty()) Fact("managed by", "↳ ${d.manager}", Pal.Blue)
     Chips("features", d.features) { Pal.Fg }
     d.commands?.let { cmds ->
-        val sendable = catalogue.forDevice(d.type, cmds).map { it.name }.toSet() intersect M2_DEVICE
+        val sendable = catalogue.forDevice(d.type, cmds).map { it.name }.toSet()
         Chips("commands", cmds) { if (it in sendable) Pal.Fg else Pal.Muted }
         Text("bright ones are in ACTIONS", Modifier.padding(start = LabelW), style = Mono.copy(color = Pal.Muted, fontSize = Small))
     }

@@ -100,6 +100,12 @@ class Feed(
         return f.data?.let { detailsFrom(code, it.obj()) } to f.error
     }
 
+    /** The missions discovered at one body. */
+    suspend fun locationEvents(code: String): Pair<List<Mission>, String?> {
+        val f = api.get("location-events/$code", "/v1/locations/$code/events", ttlMs = Ttl.SYSTEM)
+        return f.data.obj().objs("events").mapNotNull { mission(JsonObject(mapOf("report" to JsonObject(mapOf("location_event" to it))))) } to f.error
+    }
+
     /** The latest 20 log entries of one device, newest first; read only while its LOGS tab is open. */
     suspend fun deviceLogs(code: String): Pair<List<Event>, String?> {
         val f = api.get("logs/$code", "/v1/devices/$code/logs", mapOf("latest" to "true", "limit" to "20"), Ttl.LOGS)
@@ -173,12 +179,17 @@ fun replicantFrom(me: JsonObject, r: JsonObject, devices: List<Device>, from: St
 }
 
 fun eventFrom(e: JsonObject, zone: ZoneId = ZoneId.systemDefault()): Event {
-    val p = e.o("payload")
+    val raw = e.o("payload")
+    val m = mission(raw)
+    val p = if (m != null) withoutMission(raw) else raw
+    val name = e.str("event")
+    var summary = eventSummary(name, p, zone)
+    if (m != null && name != "event.discovered") summary += " · event found: ${m.title}"
     return Event(
-        id = e.str("id"), name = e.str("event"), category = e.str("category"), deviceCode = e.str("device_code"),
-        star = e.str("star"), location = e.str("location"), summary = eventSummary(e.str("event"), p, zone),
-        detail = eventDetail(e.str("event"), p, zone), fields = eventFields(e.str("replicant_code"), e.str("star"), e.str("location"), p),
-        messageId = p.num("message_id")?.toLong()?.takeIf { it > 0 } ?: 0, createdAt = parseTime(e.str("created_at")),
+        id = e.str("id"), name = name, category = e.str("category"), deviceCode = e.str("device_code"),
+        star = e.str("star"), location = e.str("location"), summary = summary,
+        detail = eventDetail(name, p, zone), fields = eventFields(e.str("replicant_code"), e.str("star"), e.str("location"), p),
+        messageId = raw.num("message_id")?.toLong()?.takeIf { it > 0 } ?: 0, createdAt = parseTime(e.str("created_at")), mission = m,
     )
 }
 
@@ -223,8 +234,9 @@ fun staleKeys(seen: Set<String>?, events: List<Event>): Set<String> {
     return events.filter { it.id !in seen }.flatMap { e ->
         val payload = e.fields.toMap()
         val places = listOf(e.location, payload["location"], payload["destination"], payload["origin"]).filter { !it.isNullOrEmpty() }.map { "locations/$it" }
+        val missions = if (e.name.startsWith("event.")) listOfNotNull(e.location.ifEmpty { e.mission?.location.orEmpty() }.takeIf { it.isNotEmpty() }?.let { "location-events/$it" }) else emptyList()
         when {
-            e.name in SYSTEM_EVENTS -> places + listOfNotNull(e.star.takeIf { it.isNotEmpty() }?.let { "systems/$it" })
+            e.name in SYSTEM_EVENTS -> places + missions + listOfNotNull(e.star.takeIf { it.isNotEmpty() }?.let { "systems/$it" })
             e.name in PLACE_EVENTS -> places
             e.name == "experience.gained" && payload["source"] == "scan" && e.star.isNotEmpty() -> listOf("systems/${e.star}")
             e.name == "blueprint.unlocked" -> listOf("blueprints")

@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -84,7 +85,9 @@ fun CommandBody(
             e!!.spec.args.forEach { a ->
                 Text(a.name + if (a.required) "" else "  (optional)", Modifier.padding(top = 10.dp, bottom = 4.dp), style = Mono.copy(color = Pal.Primary))
                 val opts = c.choices[a.name]
-                if (opts != null) FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                if (a.kind == "resource_list" && c.stock.isNotEmpty()) StockRows(c, c.args[a.name].orEmpty()) { onArg(a.name, it) }
+                else if (a.kind == "device_list" && opts != null) Checklist(opts, c.args[a.name].orEmpty()) { onArg(a.name, it) }
+                else if (opts != null) FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     opts.forEach { o ->
                         val on = c.args[a.name].orEmpty() == o.value
                         Column(
@@ -153,5 +156,47 @@ private fun Buttons(onBack: () -> Unit, label: String, enabled: Boolean, onGo: (
     Spacer(Modifier.padding(horizontal = 8.dp))
     Button(onClick = onGo, enabled = enabled, modifier = Modifier.testTag("go"), colors = ButtonDefaults.buttonColors(containerColor = Pal.Primary, contentColor = Pal.Bg)) {
         Text(label, style = Mono.copy(color = Pal.Bg, fontWeight = FontWeight.Bold))
+    }
+}
+
+/** Collect as one row per stocked resource: −/+ in tens and MAX, limited by the stock there and the free cargo. */
+@Composable
+private fun StockRows(c: CmdState, value: String, onChange: (String) -> Unit) = Column {
+    val load = runCatching { com.osesantos.bobiverse.data.parseResources(value) }.getOrDefault(emptyMap())
+    fun set(res: String, n: Int) = onChange(com.osesantos.bobiverse.data.amounts(load + (res to n.coerceIn(0, c.maxFor(res, load)))))
+    com.osesantos.bobiverse.data.resourceOrder(c.stock.keys).forEach { res ->
+        val n = load[res] ?: 0
+        Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+            Text(res, Modifier.width(LabelW), style = Mono)
+            Text("−", Modifier.tap("less-$res") { set(res, n - 10) }, style = Mono.copy(color = Pal.Primary, fontWeight = FontWeight.Bold))
+            Text("%4d".format(n), Modifier.testTag("load-$res"), style = Mono.copy(fontWeight = FontWeight.Bold))
+            Text("+", Modifier.tap("more-$res") { set(res, n + 10) }, style = Mono.copy(color = Pal.Primary, fontWeight = FontWeight.Bold))
+            Text("MAX", Modifier.tap("max-$res") { set(res, Int.MAX_VALUE) }, style = Mono.copy(color = Pal.Primary, fontSize = Small))
+            Text(" of ${c.stock[res]}", style = Mono.copy(color = Pal.Muted, fontSize = Small))
+        }
+    }
+    val total = load.values.sum()
+    Text("total $total" + if (c.free >= 0) " · ${c.free - total} free" else "", style = Mono.copy(color = Pal.Muted))
+}
+
+/** adopt/release: a tickable row per device; the value is the ticked codes. */
+@Composable
+private fun Checklist(opts: List<Choice>, value: String, onChange: (String) -> Unit) = Column {
+    val ticked = value.split(",").map { it.trim() }.filter { it.isNotEmpty() }.toSet()
+    if (opts.isEmpty()) Text("no devices to choose here", style = Mono.copy(color = Pal.Muted))
+    opts.forEach { o ->
+        val on = o.value in ticked
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable {
+                onChange(opts.map { it.value }.filter { if (it == o.value) !on else it in ticked }.joinToString(", "))
+            }.testTag("check-${o.value}"),
+            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+        ) {
+            Text(if (on) "[x] " else "[ ] ", style = Mono.copy(color = if (on) Pal.Green else Pal.Muted, fontWeight = FontWeight.Bold))
+            Column {
+                Text(o.value, style = Mono.copy(fontWeight = FontWeight.Bold))
+                Text(o.label, style = Mono.copy(color = Pal.Muted, fontSize = Small))
+            }
+        }
     }
 }

@@ -165,7 +165,7 @@ private fun detail(p: JsonObject): String {
     return listOf(textField(p, HEADING), textField(p, BODY), tree(nested, 0)).filter { it.isNotEmpty() }.joinToString("\n\n")
 }
 
-private fun tree(v: JsonElement, indent: Int): String {
+internal fun tree(v: JsonElement, indent: Int): String {
     val pad = "  ".repeat(indent)
     val lines = mutableListOf<String>()
     when (v) {
@@ -179,8 +179,10 @@ private fun tree(v: JsonElement, indent: Int): String {
             }
         }
         is JsonArray -> v.forEach { item ->
-            val sub = tree(item, indent + 1)
-            if (sub.isNotEmpty()) lines += sub else scalar(item)?.takeIf { it.isNotEmpty() }?.let { lines += "$pad- $it" }
+            // bobctl's list form: "- " on the first line, the rest aligned under it.
+            val sub = scalar(item)?.let { "$pad  $it" } ?: tree(item, indent + 1)
+            if (sub.isEmpty() || sub.isBlank()) return@forEach
+            lines += "$pad- " + sub.lines().joinToString("\n$pad  ") { it.removePrefix("$pad  ") }
         }
         else -> {}
     }

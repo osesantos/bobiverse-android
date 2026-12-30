@@ -4,6 +4,7 @@ import com.osesantos.bobiverse.data.CommandError
 import com.osesantos.bobiverse.data.CommandRequest
 import com.osesantos.bobiverse.data.CommandSpec
 import com.osesantos.bobiverse.data.Catalogue
+import com.osesantos.bobiverse.data.Device
 import com.osesantos.bobiverse.data.Snapshot
 import com.osesantos.bobiverse.data.build
 import com.osesantos.bobiverse.data.buildPreview
@@ -42,7 +43,18 @@ data class CmdState(
     val busy: Boolean = false,
     val error: String = "",
     val result: String = "",
+    /** Collect: the stock where the device is, chosen per resource instead of typed. */
+    val stock: Map<String, Int> = emptyMap(),
+    /** Free cargo for collect, or -1 when the hold has no known capacity. */
+    val free: Int = -1,
 ) {
+    /** The most of [res] that can be loaded: what is stocked, and what still fits beside the other rows. */
+    fun maxFor(res: String, load: Map<String, Int>): Int {
+        var limit = stock[res] ?: 0
+        if (free >= 0) limit = minOf(limit, free - load.filterKeys { it != res }.values.sum())
+        return maxOf(limit, 0)
+    }
+
     val tier get() = entry?.spec?.tier.orEmpty()
 
     /** True when the confirm may be pressed: a costly command needs its dry run back first. */
@@ -58,7 +70,7 @@ fun deviceMenu(cat: Catalogue, s: Snapshot, deviceCode: String): CmdState? {
     val r = s.replicants.firstOrNull { rep -> rep.devices.any { it.code == deviceCode } } ?: return null
     val d = r.devices.first { it.code == deviceCode }
     val label = "${d.type.replace('_', ' ')} ${d.code}"
-    val entries = cat.forDevice(d.type, d.commands).filter { it.name in M2_DEVICE }
+    val entries = cat.forDevice(d.type, d.commands)
         .map { CmdEntry(it, d.code, label, r.code, location = d.location, star = r.star) }
     return CmdState("Target  $label", entries)
 }
@@ -66,7 +78,7 @@ fun deviceMenu(cat: Catalogue, s: Snapshot, deviceCode: String): CmdState? {
 /** Replicant commands (travel, scan) for one replicant. */
 fun replicantMenu(cat: Catalogue, s: Snapshot, code: String): CmdState? {
     val r = s.replicants.firstOrNull { it.code == code } ?: return null
-    val entries = cat.forReplicant().filter { it.name in M2_REPLICANT }
+    val entries = cat.forReplicant()
         .map { CmdEntry(it, r.code, "${r.name} $code", r.code, location = r.location, star = r.star) }
     return CmdState("Target  ${r.name} $code", entries)
 }
@@ -91,9 +103,26 @@ fun travelMenu(cat: Catalogue, s: Snapshot, dest: String, note: String = "", sca
     return CmdState("Destination  $dest" + if (note.isNotEmpty()) " · $note" else "", entries + scan)
 }
 
-/** The commands this milestone sends; AMI, missions and printing come later. */
-val M2_DEVICE = setOf("deploy", "stow", "recall", "start_mining", "retarget", "deactivate", "travel", "scan", "search", "repair")
-val M2_REPLICANT = setOf("travel", "scan")
+/** The device types each controller kind runs, as bobctl. */
+private val WORKER_TYPES = mapOf("mining" to listOf("mining"), "transport" to listOf("transport", "hauler", "freighter"), "survey" to listOf("survey"))
+
+/**
+ * The devices adopt or release on [ctl] can name, as bobctl's fleetChoices: adopt offers other non-AMI devices in
+ * the system except host vessels, the controller's own kind first and ticked when nothing manages them; release
+ * offers the devices digests say it manages, or every candidate unticked when no digest says.
+ */
+fun fleetChoices(s: Snapshot, star: String, ctl: Device, release: Boolean): Pair<List<Device>, Set<String>> {
+    val workers = WORKER_TYPES.entries.firstOrNull { it.key in ctl.type }?.value.orEmpty()
+    fun runs(d: Device) = workers.any { it in d.type }
+    val inStar = s.replicants.filter { it.star == star }.flatMap { it.devices }.filter { it.code != ctl.code }
+    if (release) {
+        val managed = inStar.filter { it.manager == ctl.code }
+        if (managed.isNotEmpty()) return managed to emptySet()
+        return fleetChoices(s, star, ctl, false).first to emptySet()
+    }
+    val out = inStar.filter { !it.host && "ami" !in it.features && "controller" !in it.type && it.manager != ctl.code }.sortedBy { if (runs(it)) 0 else 1 }
+    return out to out.filter { runs(it) && it.manager.isEmpty() }.map { it.code }.toSet()
+}
 
 /** Validates the args and moves to review, or keeps the form with the reason. */
 fun CmdState.review(): CmdState = try {

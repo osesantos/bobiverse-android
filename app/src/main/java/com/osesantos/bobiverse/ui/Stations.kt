@@ -171,7 +171,7 @@ fun DeviceRow(d: Device, now: Instant, onInfo: () -> Unit = {}, onActions: () ->
 }
 
 @Composable
-fun CommsScreen(s: Snapshot) {
+fun CommsScreen(s: Snapshot, onMission: (com.osesantos.bobiverse.data.Mission) -> Unit = {}) {
     var open by rememberSaveable { mutableStateOf("") }
     val now = rememberNow()
     LazyColumn(Modifier.fillMaxSize().testTag("comms")) {
@@ -186,9 +186,12 @@ fun CommsScreen(s: Snapshot) {
                     Text(e.deviceCode, style = Mono.copy(color = Pal.Muted, fontSize = Small))
                 }
                 Text(e.summary, Modifier.padding(start = 44.dp), style = Mono)
-                if (open == e.id) HudPanel("TRANSMISSION", focused = true) {
-                    e.fields.forEach { (k, v) -> Fact(k, v) }
-                    if (e.detail.isNotEmpty()) Text(e.detail, Modifier.padding(top = 6.dp), style = Mono)
+                if (open == e.id) {
+                    HudPanel("TRANSMISSION", focused = true) {
+                        e.fields.forEach { (k, v) -> Fact(k, v) }
+                        if (e.detail.isNotEmpty()) Text(e.detail, Modifier.padding(top = 6.dp), style = Mono)
+                    }
+                    e.mission?.let { m -> MissionCard(m, s) { onMission(m) } }
                 }
             }
         }

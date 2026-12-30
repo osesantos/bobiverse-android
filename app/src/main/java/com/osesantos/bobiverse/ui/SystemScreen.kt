@@ -38,7 +38,7 @@ import java.time.Instant
 import kotlin.math.ln
 
 @Composable
-fun SystemScreen(state: SystemState, snap: Snapshot, now: Instant, onBack: () -> Unit, onRefresh: () -> Unit = {}, onTravel: (String, Boolean) -> Unit = { _, _ -> }) {
+fun SystemScreen(state: SystemState, snap: Snapshot, now: Instant, onBack: () -> Unit, onRefresh: () -> Unit = {}, onEvents: (String) -> Unit = {}, onTravel: (String, Boolean) -> Unit = { _, _ -> }) {
     val sys = state.system
     var pick by rememberSaveable(state.star) { mutableStateOf(0) }
     Column(Modifier.fillMaxSize().testTag("system")) {
@@ -68,7 +68,12 @@ fun SystemScreen(state: SystemState, snap: Snapshot, now: Instant, onBack: () ->
                     item {
                         sys.bodies.getOrNull(i)?.let {
                             BodyPanel(it, state.details[it.designation], it.designation in state.reading, snap)
-                            Row(Modifier.padding(top = 8.dp)) { HudButton("TRAVEL HERE ›", "travel-${it.designation}") { onTravel(it.designation, !sys.scanned) } }
+                            Row(Modifier.padding(top = 8.dp)) {
+                                HudButton("TRAVEL HERE ›", "travel-${it.designation}") { onTravel(it.designation, !sys.scanned) }
+                                if (state.details[it.designation]?.mission?.isNotEmpty() == true) {
+                                    HudButton("EVENTS HERE ›", "events-${it.designation}") { onEvents(it.designation) }
+                                }
+                            }
                         }
                     }
                     item { SystemPanel(sys) }
