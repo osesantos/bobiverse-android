@@ -370,6 +370,8 @@ class MainViewModel(
             a.name to when {
                 a.choices.isNotEmpty() -> a.choices.map { Choice(it) }
                 a.kind == "resource" -> catalogue.resources.map { Choice(it) }
+                e.spec.name == "detonate" && a.name == "target" -> feed.system(e.star).first?.bodies.orEmpty().filter { it.kind == com.osesantos.bobiverse.data.BodyKind.KUIPER }
+                    .flatMap { feed.details(it.designation).first?.kuiper.orEmpty() }.map { Choice(it.designation, "${it.mass} ${it.composition}".trim()) }
                 e.spec.name == "research" && a.name == "topic" -> feed.research(e.target).first.orEmpty()
                     .map { Choice(it.topic, (if (it.completed) "✓ done · " else "") + it.title) }
                 a.kind == "place" && e.star.isNotEmpty() -> places(e.star, e.location, e.prefill[a.name].orEmpty())

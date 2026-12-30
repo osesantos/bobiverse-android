@@ -77,7 +77,7 @@ fun SystemScreen(
                 LazyColumn(Modifier.weight(1f)) {
                     item {
                         sys.bodies.getOrNull(i)?.let {
-                            BodyPanel(it, state.details[it.designation], it.designation in state.reading, snap)
+                            BodyPanel(it, state.details[it.designation], it.designation in state.reading, snap, now)
                             Row(Modifier.padding(top = 8.dp)) {
                                 HudButton("TRAVEL HERE ›", "travel-${it.designation}") { onTravel(it.designation, !sys.scanned) }
                                 if (state.details[it.designation]?.mission?.isNotEmpty() == true) {
@@ -94,7 +94,13 @@ fun SystemScreen(
     }
 }
 
-private fun short(b: Body) = b.designation.substringAfterLast('-').let { if (b.kind == BodyKind.BELT) "BELT-$it" else it }
+private fun short(b: Body) = b.designation.substringAfterLast('-').let {
+    when (b.kind) {
+        BodyKind.BELT -> "BELT-$it"
+        BodyKind.OBJECT -> "☄ OBJ-$it"
+        else -> it
+    }
+}
 
 /** The system on one log-scaled line: habitable zone, bodies, the selected one ringed, ▲ where replicants are. */
 @Composable
@@ -113,6 +119,7 @@ private fun Orrery(sys: StarSystem, selected: Int, snap: Snapshot) {
             val c = Offset(x(b.au), mid)
             when (b.kind) {
                 BodyKind.BELT -> drawLine(Pal.Muted, c, Offset(x(b.auOuter), mid), 8f)
+                BodyKind.OBJECT -> drawCircle(Pal.Red, 4f, c)
                 else -> drawCircle(if (b.habitable) Pal.Green else Pal.Fg, if (b.kind == BodyKind.PLANET) 5f else 3f, c)
             }
             if (j == selected) drawCircle(Pal.Primary, 11f, c, style = androidx.compose.ui.graphics.drawscope.Stroke(2f))
@@ -122,7 +129,7 @@ private fun Orrery(sys: StarSystem, selected: Int, snap: Snapshot) {
 }
 
 @Composable
-private fun BodyPanel(b: Body, d: BodyDetails?, reading: Boolean, snap: Snapshot) = HudPanel(b.kind.name, focused = true) {
+private fun BodyPanel(b: Body, d: BodyDetails?, reading: Boolean, snap: Snapshot, now: Instant) = HudPanel(b.kind.name, focused = true) {
     Text(b.designation + if (b.name.isNotEmpty()) "  ${b.name}" else "", style = Mono.copy(color = Pal.Primary, fontWeight = FontWeight.Bold))
     Fact("type", b.type + " · " + (if (b.kind == BodyKind.BELT) "%.2f–%.2f AU".format(b.au, b.auOuter) else "%.2f AU".format(b.au)))
     if (b.kind == BodyKind.PLANET) {
@@ -130,6 +137,8 @@ private fun BodyPanel(b: Body, d: BodyDetails?, reading: Boolean, snap: Snapshot
         Fact("scanned", if (b.scanned) "✓" else "✘", if (b.scanned) Pal.Green else Pal.Muted)
         Fact("moons", b.moons.toString())
     }
+    (d?.obj ?: b.obj)?.let { ObjectFacts(it, snap, now) }
+    d?.kuiper?.takeIf { it.isNotEmpty() }?.let { KuiperList(it, now) }
     if (b.density.isNotEmpty()) Fact("density", b.density)
     // One resource list: the body's scarcity once read, the system scan's levels until then, in the same place.
     val levels = d?.scarcity?.takeIf { it.isNotEmpty() } ?: b.resources
@@ -212,3 +221,28 @@ private fun NearbyPanel(list: List<Pair<com.osesantos.bobiverse.data.Device, Str
             }
         }
     }
+
+/** An inbound rock: where and when it hits, how likely, the push against what is needed, and your devices it would take. */
+@Composable
+private fun ObjectFacts(o: com.osesantos.bobiverse.data.SpaceObject, snap: Snapshot, now: Instant) = Column(Modifier.testTag("object-${o.designation}")) {
+    if (o.target.isNotEmpty()) Fact("impact on", o.target, Pal.Red)
+    o.eta?.let { eta -> Fact("impact in", if (eta.isAfter(now)) com.osesantos.bobiverse.data.duration(java.time.Duration.between(now, eta).seconds) else "now", if (java.time.Duration.between(now, eta).toHours() < 1) Pal.Red else Pal.Orange) }
+    o.likelihood?.let { Fact("likelihood", "%.0f%%".format(it), if (it > 50) Pal.Red else if (it > 0) Pal.Orange else Pal.Green) }
+    if (o.required != null) Fact("thrust", "%.1f/h of %.0f needed · %d propulsor%s".format(o.thrustPerHour ?: 0.0, o.required, o.propulsors, if (o.propulsors == 1) "" else "s"))
+    if (o.composition.isNotEmpty() || o.mass.isNotEmpty()) Fact("rock", listOf(o.mass, o.composition).filter { it.isNotEmpty() }.joinToString(" "))
+    if (o.angle != null || o.speed != null) Fact("approach", listOfNotNull(o.angle?.let { "%.1f°".format(it) + if (it > 30) " steep" else " shallow" }, o.speed?.let { "speed %.2f".format(it) }).joinToString(" · "))
+    if (o.status.isNotEmpty()) Fact("status", o.status.replace('_', ' '))
+    val atRisk = snap.replicants.flatMap { it.devices }.filter { it.location == o.designation && "vessel" !in it.type }
+    if (atRisk.isNotEmpty()) Fact("⚠ at risk", atRisk.joinToString(", ") { "${it.type.replace('_', ' ')} ${it.code}" }, Pal.Red)
+}
+
+/** Kuiper objects found by detect_object, with the time left before they drift out of reach. */
+@Composable
+private fun KuiperList(list: List<com.osesantos.bobiverse.data.KuiperObject>, now: Instant) = Column(Modifier.padding(vertical = 4.dp)) {
+    Text("found · launch with a vector charge", style = Mono.copy(color = Pal.Muted))
+    list.forEach { k ->
+        val left = k.until?.let { java.time.Duration.between(now, it).seconds }
+        Fact(k.designation, listOf(k.mass, k.composition).filter { it.isNotEmpty() }.joinToString(" ") +
+            (left?.let { if (it > 0) " · ${com.osesantos.bobiverse.data.duration(it)} left" else " · gone" } ?: ""), if ((left ?: 1) <= 0) Pal.Muted else Pal.Fg)
+    }
+}

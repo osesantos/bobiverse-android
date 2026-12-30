@@ -5,7 +5,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import java.math.BigDecimal
 import java.math.RoundingMode
 
-enum class BodyKind { PLANET, BELT, KUIPER, OORT }
+enum class BodyKind { PLANET, BELT, KUIPER, OORT, OBJECT }
 
 /** Anything on the orbit line; belts span [au] to [auOuter], the rest sit at [au]. */
 data class Body(
@@ -22,7 +22,38 @@ data class Body(
     /** Resource and level from the system scan, such as "structural" to "high". */
     val resources: List<Pair<String, String>> = emptyList(),
     val salvage: Int = 0,
+    /** Inbound asteroids and launched rocks (system_objects). */
+    val obj: SpaceObject? = null,
 )
+
+/** An inbound asteroid or launched Kuiper object (docs: asteroids; the location's `object`). */
+data class SpaceObject(
+    val designation: String,
+    val type: String = "",
+    val status: String = "",
+    val target: String = "",
+    val eta: java.time.Instant? = null,
+    val likelihood: Double? = null,
+    val required: Double? = null,
+    val thrustPerHour: Double? = null,
+    val propulsors: Int = 0,
+    val angle: Double? = null,
+    val speed: Double? = null,
+    val composition: String = "",
+    val mass: String = "",
+    val au: Double = 0.0,
+)
+
+fun objectFrom(o: JsonObject) = SpaceObject(
+    o.str("designation"), o.str("object_type"), o.str("status"), o.str("impact_target"), parseTime(o.str("impact_eta")),
+    o.num("impact_likelihood"), o.num("required_strength"), o.num("current_thrust_per_hour"), o.num("active_propulsors")?.toInt() ?: 0,
+    o.num("approach_angle"), o.num("approach_speed"), o.str("composition"), o.str("mass_class"), o.num("orbital_distance_au") ?: 0.0,
+)
+
+/** A Kuiper object found by detect_object; it stays reachable for 24 hours after discovery. */
+data class KuiperObject(val designation: String, val composition: String, val mass: String, val discovered: java.time.Instant?) {
+    val until: java.time.Instant? get() = discovered?.plusSeconds(24 * 3600)
+}
 
 data class StarSystem(
     val star: String,
@@ -57,6 +88,8 @@ data class BodyDetails(
     val devices: List<Device> = emptyList(),
     val stock: Map<String, Int> = emptyMap(),
     val mission: String = "",
+    val obj: SpaceObject? = null,
+    val kuiper: List<KuiperObject> = emptyList(),
 )
 
 /** The system part of GET /v1/locations/{star} (the same shape as a system scan). */
@@ -80,12 +113,14 @@ fun systemFrom(star: String, r: JsonObject): StarSystem {
     val outer = listOf(BodyKind.KUIPER to r.o("outer_system").o("kuiper"), BodyKind.OORT to r.o("outer_system").o("oort"))
         .filter { it.second.isNotEmpty() }
         .map { (kind, d) -> Body(d.str("designation"), kind, kind.name.lowercase(), d.num("distance_au") ?: 0.0) }
+    val objects = r.objs("system_objects").map(::objectFrom).filter { it.designation.isNotEmpty() }
+        .map { Body(it.designation, BodyKind.OBJECT, it.type.replace('_', ' ').ifEmpty { "object" }, it.au, obj = it) }
     return StarSystem(
         star = s.str("designation").ifEmpty { star }, spectral = s.str("spectral_type"), tempK = s.num("temperature_k")?.toInt() ?: 0,
         habInner = hz.num("inner_au") ?: 0.0, habOuter = hz.num("outer_au") ?: 0.0,
         scanned = (r["system_scanned"] as? JsonPrimitive)?.content != "false", entryPoint = r.str("entry_point"),
         life = r.bool("life_detected"), miningBonus = r.num("mining_bonus_pct") ?: 0.0,
-        bodies = (planets + belts + outer).sortedBy { it.au },
+        bodies = (planets + belts + outer + objects).sortedBy { it.au },
         events = r.objs("active_location_events").map { it.str("title") },
     )
 }
@@ -110,6 +145,10 @@ fun detailsFrom(code: String, r: JsonObject): BodyDetails {
         devices = r.objs("devices").map { Device(it.str("device_code"), it.str("device_type"), status = it.str("status")) },
         stock = stock,
         mission = r.o("location_event").str("title"),
+        obj = (r["object"] as? JsonObject)?.let(::objectFrom),
+        kuiper = (r.objs("kuiper_objects") + r.o("kuiper").objs("kuiper_objects")).map {
+            KuiperObject(it.str("designation"), it.str("composition"), it.str("mass_class"), parseTime(it.str("discovered_at")))
+        },
     )
 }
 
