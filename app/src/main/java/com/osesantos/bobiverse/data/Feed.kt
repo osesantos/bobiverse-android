@@ -12,6 +12,8 @@ class Feed(
     private val api: Api,
     private val stars: StarMemory?,
     private val zone: ZoneId = ZoneId.systemDefault(),
+    /** Keeps every event received; null keeps none. */
+    val comms: CommsLog? = null,
 ) {
     private val lastStar = mutableMapOf<String, String>()
     private var seenEvents: Set<String>? = null
@@ -45,6 +47,7 @@ class Feed(
         val total = local.values.flatMap { it.entries }.groupBy { it.key }.mapValues { (_, es) -> es.sumOf { it.value } }
 
         val rawEvents = keep(api.get("events", "/v1/events", mapOf("limit" to "50"), Ttl.EVENTS)).objs("events")
+        runCatching { comms?.append(rawEvents) }
         val events = rawEvents.map { eventFrom(it, zone) }.sortedByDescending { it.createdAt ?: Instant.MIN }
         val withDigests = applyDigests(replicants, rawEvents).let { originFromEvents(it, events) }
         stale = staleKeys(seenEvents, events)
@@ -83,6 +86,7 @@ class Feed(
                 apiCalls = api.calls.get(),
                 cacheHits = api.hits.get(),
                 rateLimited = errors.any { "rate limited" in it },
+                unread = api.unread.get().takeIf { it >= 0 } ?: me.num("unread_message_count")?.toInt() ?: -1,
             ),
         )
         return snapshot
@@ -98,6 +102,20 @@ class Feed(
     suspend fun details(code: String): Pair<BodyDetails?, String?> {
         val f = api.get("locations/$code", "/v1/locations/$code", ttlMs = Ttl.SYSTEM)
         return f.data?.let { detailsFrom(code, it.obj()) } to f.error
+    }
+
+    /** The inbox, newest first: one page and the cursor for the next (null at the end). */
+    suspend fun messages(cursor: Long? = null): Triple<List<Message>, Long?, String?> {
+        val q = mapOf("limit" to "20") + (cursor?.let { mapOf("cursor" to it.toString()) } ?: emptyMap())
+        val f = api.get("messages" + (cursor?.let { "/$it" } ?: ""), "/v1/messages", q, Ttl.MESSAGES)
+        val r = f.data.obj()
+        val list = r.objs("messages").map {
+            Message(
+                it.num("id")?.toLong() ?: 0, it.str("title"), it.str("body"), it.str("category"), it.str("message_type"),
+                it.bool("is_read"), parseTime(it.str("created_at")),
+            )
+        }
+        return Triple(list, r.num("next_cursor")?.toLong(), f.error)
     }
 
     /** The missions discovered at one body. */
@@ -240,6 +258,7 @@ fun staleKeys(seen: Set<String>?, events: List<Event>): Set<String> {
             e.name in PLACE_EVENTS -> places
             e.name == "experience.gained" && payload["source"] == "scan" && e.star.isNotEmpty() -> listOf("systems/${e.star}")
             e.name == "blueprint.unlocked" -> listOf("blueprints")
+            e.name == "message.new" -> listOf("messages")
             else -> emptyList()
         }
     }.toSet()

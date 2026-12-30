@@ -25,6 +25,7 @@ object Ttl {
     const val SYSTEM = 10 * 60_000L
     const val LOGS = 15_000L
     const val BLUEPRINTS = 30 * 60_000L
+    const val MESSAGES = 30_000L
 }
 
 /** One read: the data (possibly stale) and the error that stopped a fresh read, if any. */
@@ -43,6 +44,9 @@ class Api(
 ) {
     val calls = AtomicInteger()
     val hits = AtomicInteger()
+
+    /** Unread inbox messages, from the X-Replicant-Space-Unread-Count header every response carries; -1 until seen. */
+    val unread = AtomicInteger(-1)
 
     suspend fun get(key: String, path: String, query: Map<String, String> = emptyMap(), ttlMs: Long): Fetched {
         val cached = cache.get(key)
@@ -84,6 +88,7 @@ class Api(
                 .build()
             calls.incrementAndGet()
             once.newCall(r).execute().use { resp ->
+                resp.header("X-Replicant-Space-Unread-Count")?.toIntOrNull()?.let(unread::set)
                 val body = resp.body.string()
                 val parsed = runCatching { json.parseToJsonElement(body) }.getOrNull()
                 when {
@@ -112,6 +117,7 @@ class Api(
             .build()
         calls.incrementAndGet()
         http.newCall(request).execute().use { r ->
+            r.header("X-Replicant-Space-Unread-Count")?.toIntOrNull()?.let(unread::set)
             val body = r.body.string()
             if (r.code == 429) {
                 budget.pause(r.header("Retry-After")?.toLongOrNull() ?: 60)

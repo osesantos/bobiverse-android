@@ -84,7 +84,10 @@ fun AppRoot(state: UiState, vm: MainViewModel, now: Instant = rememberNow()) {
                     Station.STARMAP -> StarmapScreen(state.snapshot, now, vm::openSystem) { star, dist ->
                         vm.openCommands(travelMenu(vm.catalogue, state.snapshot, star, dist))
                     }
-                    Station.COMMS -> CommsScreen(state.snapshot) { vm.openCommands(missionMenu(vm.catalogue, state.snapshot, it)) }
+                    Station.COMMS -> CommsScreen(
+                        state.snapshot, state.inbox, { vm.loadInbox(it) },
+                        { vm.openCommands(missionMenu(vm.catalogue, state.snapshot, it)) }, state.older, { vm.loadOlder() },
+                    )
                     Station.BLUEPRINTS -> BlueprintsScreen(state.snapshot) { rep, type -> vm.openCommands(printMenu(vm.catalogue, state.snapshot, rep, type)) }
                 }
             }
@@ -152,6 +155,7 @@ private fun TitleBar(state: UiState, now: Instant) {
             else -> "◎ LINK" to Pal.Red
         }
         Text(glyph, style = Mono.copy(color = color, fontSize = Tiny))
+        if (sync.unread > 0) Text("  ✉ ${sync.unread}", style = Mono.copy(color = Pal.Purple, fontSize = Tiny))
         if (state.alerts.isNotEmpty()) Text("  ⚠ ${state.alerts.size}", style = Mono.copy(color = Pal.Red, fontSize = Tiny))
     }
 }

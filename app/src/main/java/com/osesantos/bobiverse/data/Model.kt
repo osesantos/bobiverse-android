@@ -118,6 +118,19 @@ data class Sync(
     val apiCalls: Int = 0,
     val cacheHits: Int = 0,
     val rateLimited: Boolean = false,
+    /** Unread inbox messages; -1 when not known yet. */
+    val unread: Int = -1,
+)
+
+/** One inbox message (OpenAPI MessageSchema). */
+data class Message(
+    val id: Long,
+    val title: String,
+    val body: String = "",
+    val category: String = "",
+    val type: String = "",
+    val read: Boolean = false,
+    val createdAt: Instant? = null,
 )
 
 data class Snapshot(

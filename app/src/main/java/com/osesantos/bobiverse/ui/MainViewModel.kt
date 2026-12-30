@@ -23,6 +23,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 data class SystemState(
     val star: String,
@@ -43,6 +44,14 @@ data class DeviceView(
     val error: String = "",
 )
 
+/** The inbox as loaded so far: pages are appended as you scroll for more. */
+data class InboxState(
+    val messages: List<com.osesantos.bobiverse.data.Message> = emptyList(),
+    val next: Long? = null,
+    val loading: Boolean = true,
+    val error: String = "",
+)
+
 data class UiState(
     val hasToken: Boolean,
     val checking: Boolean = false,
@@ -53,6 +62,9 @@ data class UiState(
     val system: SystemState? = null,
     val cmd: CmdState? = null,
     val device: DeviceView? = null,
+    val inbox: InboxState? = null,
+    /** Events older than the API's latest page, read from the phone's history as you ask for more. */
+    val older: List<com.osesantos.bobiverse.data.Event> = emptyList(),
     /** The missions sheet: the body and its missions, null while they load. */
     val missions: Pair<String, List<com.osesantos.bobiverse.data.Mission>?>? = null,
     /** A one-line note after a send, such as "stow sent to mining drone A1B2C3D4". */
@@ -158,6 +170,30 @@ class MainViewModel(
     }
 
     fun closeSystem() = _state.update { it.copy(system = null) }
+
+    // ── inbox ──────────────────────────────────────────────────────────────────
+
+    /** Loads the first inbox page, or the next one when [more]. */
+    fun loadInbox(more: Boolean = false) = viewModelScope.launch {
+        val cur = _state.value.inbox
+        if (more && (cur?.next == null || cur.loading)) return@launch
+        _state.update { it.copy(inbox = (if (more) cur else InboxState())?.copy(loading = true)) }
+        val (page, next, error) = feed.messages(if (more) cur?.next else null)
+        _state.update { st ->
+            val base = if (more) st.inbox?.messages.orEmpty() else emptyList()
+            st.copy(inbox = InboxState(base + page, next, false, error.orEmpty()))
+        }
+    }
+
+    /** Appends the next page of history, skipping what the latest page already shows. */
+    fun loadOlder() = viewModelScope.launch {
+        val st = _state.value
+        val shown = st.snapshot.events.map { it.id }.toSet()
+        val page = withContext(kotlinx.coroutines.Dispatchers.IO) {
+            feed.comms?.page(st.snapshot.events.size + st.older.size, 50).orEmpty().filter { it.id !in shown }
+        }
+        _state.update { it.copy(older = it.older + page) }
+    }
 
     // ── missions ───────────────────────────────────────────────────────────────
 

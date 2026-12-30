@@ -171,13 +171,36 @@ fun DeviceRow(d: Device, now: Instant, onInfo: () -> Unit = {}, onActions: () ->
 }
 
 @Composable
-fun CommsScreen(s: Snapshot, onMission: (com.osesantos.bobiverse.data.Mission) -> Unit = {}) {
+fun CommsScreen(
+    s: Snapshot,
+    inbox: InboxState? = null,
+    onInbox: (more: Boolean) -> Unit = {},
+    onMission: (com.osesantos.bobiverse.data.Mission) -> Unit = {},
+    older: List<com.osesantos.bobiverse.data.Event> = emptyList(),
+    onOlder: () -> Unit = {},
+) {
     var open by rememberSaveable { mutableStateOf("") }
+    var inboxTab by rememberSaveable { mutableStateOf(false) }
     val now = rememberNow()
+    Column(Modifier.fillMaxSize()) {
+        Row {
+            HudButton(if (inboxTab) "EVENTS" else "▸ EVENTS", "comms-events") { inboxTab = false }
+            val unread = s.sync.unread.takeIf { it > 0 }?.let { " ($it)" }.orEmpty()
+            HudButton((if (inboxTab) "▸ " else "") + "INBOX$unread", "comms-inbox") {
+                inboxTab = true
+                if (inbox == null) onInbox(false)
+            }
+        }
+        if (inboxTab) InboxList(inbox, now, onInbox) else EventList(s.copy(events = s.events + older), now, open, { open = it }, onMission, onOlder)
+    }
+}
+
+@Composable
+private fun EventList(s: Snapshot, now: Instant, open: String, onOpen: (String) -> Unit, onMission: (com.osesantos.bobiverse.data.Mission) -> Unit, onOlder: () -> Unit) {
     LazyColumn(Modifier.fillMaxSize().testTag("comms")) {
         item { Text("${s.events.size} recent events · tap for details", Modifier.padding(vertical = 6.dp), style = Mono.copy(color = Pal.Muted, fontSize = Tiny)) }
         items(s.events, key = { it.id }) { e ->
-            Column(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable { open = if (open == e.id) "" else e.id }.padding(vertical = 8.dp)) {
+            Column(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable { onOpen(if (open == e.id) "" else e.id) }.padding(vertical = 8.dp)) {
                 Row {
                     Text("%4s ".format(ago(now, e.createdAt)), style = Mono.copy(color = Pal.Muted, fontSize = Small))
                     Text("● ", style = Mono.copy(color = categoryColor(e.category)))
@@ -195,6 +218,30 @@ fun CommsScreen(s: Snapshot, onMission: (com.osesantos.bobiverse.data.Mission) -
                 }
             }
         }
+        item { HudButton("OLDER ›", "comms-older", onOlder) }
+    }
+}
+
+@Composable
+private fun InboxList(inbox: InboxState?, now: Instant, onLoad: (more: Boolean) -> Unit) {
+    var open by rememberSaveable { mutableStateOf(-1L) }
+    LazyColumn(Modifier.fillMaxSize().testTag("inbox")) {
+        when {
+            inbox == null || inbox.loading && inbox.messages.isEmpty() -> item { Text("◐ reading the inbox…", style = Mono.copy(color = Pal.Muted)) }
+            inbox.messages.isEmpty() -> item { Text(inbox.error.ifEmpty { "no messages" }, style = Mono.copy(color = Pal.Muted)) }
+        }
+        items(inbox?.messages.orEmpty(), key = { it.id }) { m ->
+            Column(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable { open = if (open == m.id) -1 else m.id }.padding(vertical = 8.dp).testTag("message-${m.id}")) {
+                Row {
+                    Text("%4s ".format(ago(now, m.createdAt)), style = Mono.copy(color = Pal.Muted, fontSize = Small))
+                    Text(if (m.read) "  " else "● ", style = Mono.copy(color = Pal.Purple))
+                    Text(m.category.ifEmpty { m.type }, style = Mono.copy(color = Pal.Purple, fontSize = Small))
+                }
+                Text(m.title, Modifier.padding(start = 44.dp), style = Mono.copy(fontWeight = if (m.read) FontWeight.Normal else FontWeight.Bold))
+                if (open == m.id && m.body.isNotEmpty()) HudPanel("MESSAGE", focused = true) { Text(m.body, style = Mono) }
+            }
+        }
+        if (inbox?.next != null) item { HudButton(if (inbox.loading) "◐ …" else "OLDER ›", "inbox-more") { onLoad(true) } }
     }
 }
 
