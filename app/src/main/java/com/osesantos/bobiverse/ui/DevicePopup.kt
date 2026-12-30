@@ -78,6 +78,7 @@ private fun Tab(label: String, on: Boolean, tag: String, onClick: () -> Unit) = 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun Details(d: Device, catalogue: Catalogue, now: Instant, b: Blueprint?) {
+    DeviceModel(d)
     Fact("status", "${d.activity.glyph} ${d.status.ifEmpty { d.activity.word }}", activityColor(d.activity))
     Fact("location", d.location.ifEmpty { "—" }, Pal.Blue)
     Row(Modifier.padding(vertical = 2.dp)) {
