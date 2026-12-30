@@ -99,7 +99,7 @@ class MainViewModel(
         val s = feed.refresh()
         val fresh = newAlerts(seen, s)
         seen = s.events.map { it.id }.toSet()
-        _state.update { it.copy(snapshot = s, alerts = alerts(s), banner = fresh.firstOrNull() ?: it.banner) }
+        _state.update { it.copy(snapshot = s, alerts = com.osesantos.bobiverse.data.recentAlerts(s, java.time.Instant.now()), banner = fresh.firstOrNull() ?: it.banner) }
         _state.value.system?.let { sys ->
             val mine = setOf("systems/${sys.star}") + sys.system?.bodies.orEmpty().map { "locations/${it.designation}" }
             if (feed.stale.any { it in mine }) reloadSystem(sys.star)

@@ -88,7 +88,7 @@ class MainViewModelTest {
     }
 
     private fun event(id: String, name: String, payload: String = "{}") =
-        JsonObject(mapOf("id" to JsonPrimitive(id), "event" to JsonPrimitive(name), "created_at" to JsonPrimitive("2026-12-29T12:00:0${id}Z"), "payload" to json.parseToJsonElement(payload)))
+        JsonObject(mapOf("id" to JsonPrimitive(id), "event" to JsonPrimitive(name), "created_at" to JsonPrimitive(java.time.Instant.now().minusSeconds(60L - id.toLong()).toString()), "payload" to json.parseToJsonElement(payload)))
 
     @Test
     fun openingASystemReadsEveryBodyOnce() = runBlocking {

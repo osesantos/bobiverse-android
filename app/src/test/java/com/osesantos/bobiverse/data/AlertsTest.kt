@@ -35,4 +35,24 @@ class AlertsTest {
         val fresh = snap.copy(events = listOf(Event("6", "system.impact_warning", summary = "impact warning at KENUEL-2")) + snap.events)
         assertEquals(listOf("6"), newAlerts(snap.events.map { it.id }.toSet(), fresh).map { it.eventId })
     }
+
+    @Test
+    fun bridgeShowsOnlyRecentAlertsWithRepeatsMerged() {
+        val now = java.time.Instant.parse("2026-12-30T16:40:00Z")
+        val at = { h: Long -> now.minusSeconds(h * 3600) }
+        val s = snap.copy(
+            events = listOf(
+                Event("9", "travel.arrived", deviceCode = "36D4711F", summary = "arrived at HELKLEUS-BELT-1", createdAt = at(1)),
+                Event("8", "travel.arrived", deviceCode = "36D4711F", summary = "arrived at HELKLEUS", createdAt = at(2)),
+                Event("7", "salvage.depleted", summary = "salvage HELKLEUS-1-SAL-1 is depleted", createdAt = at(3)),
+                Event("6", "travel.arrived", deviceCode = "36D4711F", summary = "arrived at CORJORYX", createdAt = at(5)),
+                Event("5", "travel.arrived", deviceCode = "36D4711F", summary = "arrived at KENUEL", createdAt = at(9)),
+            ),
+        )
+        val got = recentAlerts(s, now).map { it.text }
+        assertEquals(
+            listOf("transport drone 75A74A59 hull 20%", "arrived at HELKLEUS-BELT-1 ×3", "salvage HELKLEUS-1-SAL-1 is depleted"),
+            got,
+        )
+    }
 }
