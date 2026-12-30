@@ -80,6 +80,21 @@ data class Event(
     val createdAt: Instant? = null,
     /** The location event this event found or finished, if any. */
     val mission: Mission? = null,
+    /** A terraform monitor's reading, for terraform.status events. */
+    val terraform: Terraform? = null,
+)
+
+/** One terraform.status reading (docs: terraforming, "Reading the status event"). */
+data class Terraform(
+    val body: String,
+    /** Attribute, value and per-tick delta, in the docs' order. */
+    val attributes: List<Triple<String, Double, Double>> = emptyList(),
+    /** Attribute to its +6, +12, +24 tick projections. */
+    val projections: Map<String, List<Pair<String, Double>>> = emptyMap(),
+    val warnings: List<String> = emptyList(),
+    val anomaly: String = "",
+    /** "device code: attribute ↑ strength" lines, then cascade and equilibrium ones. */
+    val drivers: List<String> = emptyList(),
 )
 
 data class Star(

@@ -231,6 +231,26 @@ fun eventFrom(e: JsonObject, zone: ZoneId = ZoneId.systemDefault()): Event {
         star = e.str("star"), location = e.str("location"), summary = summary,
         detail = eventDetail(name, p, zone), fields = eventFields(e.str("replicant_code"), e.str("star"), e.str("location"), p),
         messageId = raw.num("message_id")?.toLong()?.takeIf { it > 0 } ?: 0, createdAt = parseTime(e.str("created_at")), mission = m,
+        terraform = if (name.startsWith("terraform") && name.endsWith(".status")) terraformFrom(p) else null,
+    )
+}
+
+private val ATTRIBUTES = listOf("temperature", "pressure", "oxygen", "toxicity", "hydrosphere", "tectonic", "biosphere")
+
+fun terraformFrom(p: JsonObject): Terraform {
+    val attrs = p.o("attributes")
+    fun effect(label: String, x: JsonObject) =
+        "$label${x.str("attribute")} ${if (x.str("direction") == "decrease") "↓" else "↑"} ${x.str("strength")}"
+    val fx = p.o("effects")
+    return Terraform(
+        body = p.str("body"),
+        attributes = (ATTRIBUTES.filter { it in attrs } + attrs.keys.filter { it !in ATTRIBUTES })
+            .map { Triple(it, attrs.o(it).num("value") ?: 0.0, attrs.o(it).num("delta") ?: 0.0) },
+        projections = p.o("projections").mapValues { (_, v) -> (v as? JsonObject)?.mapNotNull { (k, n) -> scalar(n)?.toDoubleOrNull()?.let { k to it } }.orEmpty() },
+        warnings = p.strings("warnings").orEmpty(),
+        anomaly = p.o("anomaly").takeIf { it.isNotEmpty() }?.let { a -> "${a.str("severity")} ${a.str("type").replace('_', ' ')} in ${a.num("ticks_until")?.toInt() ?: 0} ticks".trim() }.orEmpty(),
+        drivers = fx.o("devices").flatMap { (code, d) -> (d as? JsonObject)?.objs("effects").orEmpty().map { effect("${(d as JsonObject).str("device_type").replace('_', ' ')} $code: ", it) } } +
+            fx.objs("cascade").map { effect("cascade: ", it) } + fx.objs("equilibrium").map { effect("drift: ", it) },
     )
 }
 

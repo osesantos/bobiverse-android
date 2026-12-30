@@ -55,4 +55,25 @@ class AsteroidTest {
         compose.onNodeWithText("4.0/h of 168 needed · 1 propulsor").assertExists()
         compose.onNodeWithText("propulsor P1").assertExists()
     }
+
+    @Test
+    fun aTerraformReadingBecomesTheBodysDashboard() {
+        val payload = """{"body":"MARYR-2","anomaly":{"type":"solar_flare","severity":"dramatic","ticks_until":4},
+            "effects":{"cascade":[{"attribute":"biosphere","direction":"decrease","strength":"moderate"}],
+              "devices":{"B70E7C07":{"device_type":"orbital_mirror","effects":[{"attribute":"temperature","direction":"increase","strength":"negligible"}]}},
+              "equilibrium":[{"attribute":"toxicity","direction":"increase","strength":"weak"}]},
+            "attributes":{"oxygen":{"delta":0.087,"value":5.23},"temperature":{"delta":-0.1548,"value":361.73}},
+            "projections":{"temperature":{"+6":360.8,"+12":359.87,"+24":358.01}},
+            "warnings":["temperature approaching Evaporation threshold (373)"]}"""
+        val e = com.osesantos.bobiverse.data.eventFrom(json.parseToJsonElement(
+            """{"id":"1","event":"terraform.status","created_at":"2026-12-30T10:00:00Z","payload":$payload}""").obj())
+        val t = e.terraform!!
+        assertEquals(listOf("temperature", "oxygen"), t.attributes.map { it.first })
+        assertEquals("dramatic solar flare in 4 ticks", t.anomaly)
+        assertEquals(listOf("orbital mirror B70E7C07: temperature ↑ negligible", "cascade: biosphere ↓ moderate", "drift: toxicity ↑ weak"), t.drivers)
+        val sys = com.osesantos.bobiverse.data.StarSystem("MARYR", bodies = listOf(com.osesantos.bobiverse.data.Body("MARYR-2", BodyKind.PLANET, "rocky", 1.0)))
+        compose.setContent { BobTheme { SystemScreen(SystemState("MARYR", loading = false, system = sys), Snapshot(events = listOf(e)), Instant.parse("2026-12-30T10:05:00Z"), onBack = {}) } }
+        compose.onNodeWithText("361.73 ↓-0.155 → 358.01").assertExists()
+        compose.onNodeWithText("⚠ temperature approaching Evaporation threshold (373)").assertExists()
+    }
 }

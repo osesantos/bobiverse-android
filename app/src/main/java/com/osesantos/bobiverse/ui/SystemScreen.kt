@@ -86,6 +86,9 @@ fun SystemScreen(
                             }
                         }
                     }
+                    sys.bodies.getOrNull(i)?.let { b -> snap.events.firstOrNull { it.terraform?.body == b.designation } }?.let { e ->
+                        item { TerraformPanel(e.terraform!!, e.createdAt, now) }
+                    }
                     item { NearbyPanel(state.nearby, onNearby) }
                     item { SystemPanel(sys) }
                 }
@@ -245,4 +248,19 @@ private fun KuiperList(list: List<com.osesantos.bobiverse.data.KuiperObject>, no
         Fact(k.designation, listOf(k.mass, k.composition).filter { it.isNotEmpty() }.joinToString(" ") +
             (left?.let { if (it > 0) " · ${com.osesantos.bobiverse.data.duration(it)} left" else " · gone" } ?: ""), if ((left ?: 1) <= 0) Pal.Muted else Pal.Fg)
     }
+}
+
+/** The latest terraform monitor reading for the body: attributes with their trend and +24 projection, warnings, what drives them. */
+@Composable
+fun TerraformPanel(t: com.osesantos.bobiverse.data.Terraform, at: Instant?, now: Instant) = HudPanel("TERRAFORM · ${t.body}", Modifier.testTag("terraform")) {
+    at?.let { Text("monitor reading ${ago(now, it)} ago", style = Mono.copy(color = Pal.Muted, fontSize = Small)) }
+    if (t.anomaly.isNotEmpty()) Fact("anomaly", "⚡ ${t.anomaly}", Pal.Red)
+    t.attributes.forEach { (name, value, delta) ->
+        val arrow = when { delta > 0.0005 -> "↑"; delta < -0.0005 -> "↓"; else -> "·" }
+        val in24 = t.projections[name]?.firstOrNull { it.first == "+24" }?.second
+        Fact(name, "%.2f %s%+.3f".format(value, arrow, delta) + (in24?.let { " → %.2f".format(it) } ?: ""), if (arrow == "·") Pal.Fg else Pal.Blue)
+    }
+    t.warnings.forEach { Text("⚠ $it", style = Mono.copy(color = Pal.Orange, fontSize = Small)) }
+    if (t.drivers.isNotEmpty()) Text("drivers", Modifier.padding(top = 6.dp), style = Mono.copy(color = Pal.Muted))
+    t.drivers.forEach { Text(it, style = Mono.copy(color = Pal.Muted, fontSize = Small)) }
 }
