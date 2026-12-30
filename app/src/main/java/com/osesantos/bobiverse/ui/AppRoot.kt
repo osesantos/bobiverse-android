@@ -41,7 +41,7 @@ import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
-enum class Station(val label: String) { BRIDGE("BRIDGE"), FLEET("FLEET"), STARMAP("STARMAP"), COMMS("COMMS"), BLUEPRINTS("BLUEPRINTS"), TRADE("TRADE") }
+enum class Station(val label: String) { BRIDGE("BRIDGE"), FLEET("FLEET"), SYSTEM("SYSTEM"), STARMAP("STARMAP"), COMMS("COMMS"), BLUEPRINTS("BLUEPRINTS"), TRADE("TRADE") }
 
 /** The clock the screens animate by: ticks every second while shown. */
 @Composable
@@ -75,6 +75,8 @@ fun AppRoot(
             StationBar(station) {
                 station = it
                 vm.closeSystem()
+                // SYSTEM goes straight to the system your first replicant is in; back lists the others.
+                if (it == Station.SYSTEM) yourSystems(state.snapshot).firstOrNull()?.let { (star, _) -> vm.openSystem(star) }
             }
             Box(Modifier.weight(1f).padding(horizontal = 10.dp)) {
                 val sys = state.system
@@ -95,6 +97,7 @@ fun AppRoot(
                         onDevice = { vm.openCommands(deviceMenu(vm.catalogue, state.snapshot, it)) },
                         onInfo = vm::openDevice,
                     )
+                    Station.SYSTEM -> YourSystems(state.snapshot, vm::openSystem)
                     Station.STARMAP -> StarmapScreen(state.snapshot, now, vm::openSystem) { star, dist ->
                         vm.openCommands(travelMenu(vm.catalogue, state.snapshot, star, dist))
                     }

@@ -67,4 +67,17 @@ class InfraTest {
         compose.onNodeWithTag("nearby-X9").performClick()
         assertEquals("only devices with something to do here open a menu", listOf("IF01"), picked)
     }
+
+    @Test
+    fun relaysListTheirSystemsDevicesAndSystemOpensYourStars() {
+        val snap = com.osesantos.bobiverse.data.Snapshot(replicants = listOf(com.osesantos.bobiverse.data.Replicant("R", "Tom-1", star = "HELKLEUS", location = "HELKLEUS-1",
+            devices = listOf(Device("RL1", "ftl_relay", location = "MUROPE-2-L4"), Device("MD1", "mining_drone", location = "MUROPE-BELT-1"), Device("H1", "transport_hauler", location = "HELKLEUS-1")))))
+        assertEquals(listOf("RL1" to listOf("MD1")), relayed(snap).map { (r, ds) -> r.code to ds.map { it.code } })
+        assertEquals(listOf("HELKLEUS" to "Tom-1 · 1 device", "MUROPE" to "2 devices"), yourSystems(snap))
+        var opened = ""
+        compose.setContent { BobTheme { FleetScreen(snap, Instant.now(), onInfo = { opened = it }) } }
+        compose.onNodeWithTag("relay-RL1").performClick()
+        compose.onNodeWithText("mining drone", substring = true).performClick()
+        assertEquals("MD1", opened)
+    }
 }

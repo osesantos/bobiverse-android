@@ -275,3 +275,25 @@ fun TerraformPanel(t: com.osesantos.bobiverse.data.Terraform, at: Instant?, now:
     if (t.drivers.isNotEmpty()) Text("drivers", Modifier.padding(top = 6.dp), style = Mono.copy(color = Pal.Muted))
     t.drivers.forEach { Text(it, style = Mono.copy(color = Pal.Muted, fontSize = Small)) }
 }
+
+/** The stars you have something in, replicants' first, with what is there: "Tom-1 · 4 devices". */
+fun yourSystems(s: Snapshot): List<Pair<String, String>> {
+    val devices = s.replicants.flatMap { it.devices }.filter { it.location.isNotEmpty() }.groupBy { it.location.substringBefore('-') }
+    val stars = (s.replicants.map { it.star } + devices.keys).filter { it.isNotEmpty() }.distinct()
+    return stars.map { star ->
+        star to (s.replicants.filter { it.star == star }.map { it.name } + listOfNotNull(devices[star]?.size?.let { "$it device" + if (it == 1) "" else "s" })).joinToString(" · ")
+    }
+}
+
+/** SYSTEM when no system is open: every star you have something in. */
+@Composable
+fun YourSystems(s: Snapshot, onOpen: (String) -> Unit) = LazyColumn(Modifier.fillMaxWidth().testTag("your-systems")) {
+    val list = yourSystems(s)
+    if (list.isEmpty()) item { Text("nothing of yours is in a system right now", style = Mono.copy(color = Pal.Muted)) }
+    items(list.size) { i ->
+        val (star, what) = list[i]
+        HudPanel(star, Modifier.padding(vertical = 3.dp).tap("system-$star") { onOpen(star) }) {
+            Text("$what ›", style = Mono.copy(color = Pal.Muted, fontSize = Small))
+        }
+    }
+}

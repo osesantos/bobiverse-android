@@ -170,7 +170,29 @@ fun FleetScreen(s: Snapshot, now: Instant, onReplicant: (String) -> Unit = {}, o
                 }
             }
         }
+        relayed(s).forEach { (relay, devices) ->
+            val key = "relay-${relay.code}"
+            item(key) {
+                HudPanel("⟟ RELAY · ${relay.location.substringBefore('-')}", Modifier.clickable { open = if (open == key) "" else key }.testTag(key), focused = open == key) {
+                    Text("${relay.type.replace('_', ' ')} ${relay.code} · ${relay.location}", style = Mono.copy(color = Pal.Muted, fontSize = Small))
+                    if (open == key) devices.forEach { d -> DeviceRow(d, now, { onInfo(d.code) }) { onDevice(d.code) } }
+                    else Text("${devices.size} devices in reach · tap to open", style = Mono.copy(color = Pal.Muted, fontSize = Tiny))
+                }
+            }
+        }
     }
+}
+
+/**
+ * Your relays (and hubs, which carry one) with your devices in their system: a relay lets you command devices you
+ * left behind (docs: FTL relays). One entry per star.
+ */
+fun relayed(s: Snapshot): List<Pair<com.osesantos.bobiverse.data.Device, List<com.osesantos.bobiverse.data.Device>>> {
+    val all = s.replicants.flatMap { it.devices }
+    fun star(d: com.osesantos.bobiverse.data.Device) = d.location.substringBefore('-')
+    return all.filter { ("relay" in it.type || "relay" in it.features || it.type == "system_hub") && it.location.isNotEmpty() }
+        .distinctBy(::star)
+        .map { relay -> relay to all.filter { star(it) == star(relay) && it.code != relay.code }.sortedBy { it.type } }
 }
 
 @Composable

@@ -99,3 +99,12 @@ TRADE is the sixth station: SHOPS (the relay network's directory, a shop's trade
 STATIONS (the twelve colony stations, influence and your reputation, the job board when a replicant is there, your job
 with its deadline and the cooldown) and MEGA (the all-time contributors). A megastructure's body in SYSTEM shows its
 progress and needs per device type.
+
+Fixes and FTL (before M8):
+- The fleet is read again as soon as a new device event arrives, or when a travel or print should have ended, instead
+  of waiting for the cache (60 s for devices), so arrivals and progress match.
+- SYSTEM (third tab) opens the system your first replicant is in; back lists every star you have something in.
+- Travel lists each planet's Lagrange L4 right under it, and L5, L1, L2, L3 after the bodies.
+- FTL: `activate` a relay at L4/L5, `link_slingshot` to an empty matrix here, teleport picks slingshots here (with
+  their capacity against the 80% needed) and empty matrices elsewhere; transfer picks empty matrices here.
+- FLEET has a RELAY section per star with a relay or hub, listing your devices there to inspect and command.
