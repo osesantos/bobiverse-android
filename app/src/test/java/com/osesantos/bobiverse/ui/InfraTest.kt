@@ -49,4 +49,22 @@ class InfraTest {
         compose.onNodeWithTag("tab-network").performClick()
         assertEquals("NETWORK", asked)
     }
+
+    @Test
+    fun nearbyInterfacesAndLockersOpenTheirCommands() {
+        val snap = com.osesantos.bobiverse.data.Snapshot(replicants = listOf(com.osesantos.bobiverse.data.Replicant("R", "Tom-1", star = "MIRFAKA", location = "MIRFAKA-OBJ-1")))
+        val iface = Device("IF01", "replicant_interface", location = "MIRFAKA-OBJ-1")
+        val menu = nearbyMenu(cat, snap, iface, "Bill")
+        assertEquals(listOf("research", "upload"), menu.entries.map { it.spec.name })
+        assertEquals("IF01", menu.entries[0].target)
+        assertEquals("irreversible", menu.entries[0].spec.tier)
+        assertEquals(listOf("retrieve"), nearbyMenu(cat, snap, Device("L1", "equipment_locker"), "").entries.map { it.spec.name })
+        val picked = mutableListOf<String>()
+        val sys = SystemState("MIRFAKA", loading = false, system = com.osesantos.bobiverse.data.StarSystem("MIRFAKA"),
+            nearby = listOf(iface to "Bill", Device("X9", "mining_drone", location = "MIRFAKA-1") to "Ann"))
+        compose.setContent { BobTheme { SystemScreen(sys, snap, Instant.now(), onBack = {}, onNearby = { d, _ -> picked += d.code }) } }
+        compose.onNodeWithTag("nearby-IF01").performClick()
+        compose.onNodeWithTag("nearby-X9").performClick()
+        assertEquals("only devices with something to do here open a menu", listOf("IF01"), picked)
+    }
 }

@@ -24,6 +24,13 @@ bobctl's `internal/commands/testdata/commands.json`. To pick up new commands, re
 | Vessel | `travel` (to a body or another star), `scan`, `print` (from BLUEPRINTS) |
 | Device | every command its `available_commands` lists: movement, mining, transport (`collect`/`deposit` with stock rows), `repair`, AMI (`adopt`/`release` checklists, `launch`, `withdraw`, every directive), carriers (`attach` a device at the same location, `detach`), `compact`/`unfurl` (costly: offline for 30% of print time) |
 | Settings | `taxi_on` / `taxi_off` on surge plates (a PATCH, offered by device type) |
+| Infrastructure | autofactory `enqueue_print` / `dequeue_print` / `clear_queue`, hub `set_welcome_message` / `rename`, observatory `prospect` / `triangulate`, beacon `comment`, `decommission`, `replicate`, `change_owner`; vessel `teleport` / `transfer` |
+| NPC devices (SYSTEM → NEARBY) | replicant interface `research` (topics listed) and `upload`; equipment locker `retrieve` |
+
+Irreversible ones (decommission, replicate, change_owner, teleport, transfer, research, upload, retrieve, clear_queue,
+rename) need the target code typed. A device's popup reads its full status when it opens (print queue, upkeep, hub
+grace, welcome message, attachments, link) and adds NETWORK for relays and hubs, TRAFFIC for beacons and RESEARCH for
+interfaces.
 | Missions | `resolve`, from a mission card |
 
 The same safety rules as bobctl: **safe** commands show the exact request and wait for one confirm; **costly**

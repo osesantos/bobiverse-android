@@ -32,6 +32,8 @@ data class SystemState(
     val error: String = "",
     val details: Map<String, BodyDetails> = emptyMap(),
     val reading: Set<String> = emptySet(),
+    /** Other players' and NPC devices here, with their owner; null until read. */
+    val nearby: List<Pair<com.osesantos.bobiverse.data.Device, String>>? = null,
     /** Reloading in the background while the last data stays on screen. */
     val refreshing: Boolean = false,
 )
@@ -170,6 +172,9 @@ class MainViewModel(
         _state.update { it.copy(system = SystemState(star)) }
         val (system, error) = feed.system(star)
         _state.update { it.copy(system = it.system?.takeIf { s -> s.star == star }?.copy(loading = false, system = system, error = error.orEmpty())) }
+        _state.value.snapshot.replicants.firstOrNull { it.star == star }?.let { r ->
+            launch { feed.nearby(r.code).first.let { list -> _state.update { st -> st.copy(system = st.system?.takeIf { it.star == star }?.copy(nearby = list.orEmpty())) } } }
+        }
         val bodies = system?.bodies.orEmpty().map { it.designation }
         _state.update { it.copy(system = it.system?.copy(reading = bodies.toSet())) }
         bodies.map { code ->
@@ -365,6 +370,8 @@ class MainViewModel(
             a.name to when {
                 a.choices.isNotEmpty() -> a.choices.map { Choice(it) }
                 a.kind == "resource" -> catalogue.resources.map { Choice(it) }
+                e.spec.name == "research" && a.name == "topic" -> feed.research(e.target).first.orEmpty()
+                    .map { Choice(it.topic, (if (it.completed) "✓ done · " else "") + it.title) }
                 a.kind == "place" && e.star.isNotEmpty() -> places(e.star, e.location, e.prefill[a.name].orEmpty())
                 a.kind == "site" && e.location.isNotEmpty() -> listOf(Choice("", "any site")) + feed.details(e.location).first?.sites.orEmpty().map { Choice(it.code, it.kind) }
                 a.kind == "device_list" -> s.replicants.flatMap { it.devices }.firstOrNull { it.code == e.target }?.let { ctl ->

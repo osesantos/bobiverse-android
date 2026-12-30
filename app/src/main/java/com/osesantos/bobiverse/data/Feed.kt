@@ -122,6 +122,12 @@ class Feed(
         return Triple(list.sortedWith(compareByDescending<Message> { it.createdAt }.thenByDescending { it.id }), r.num("next_cursor")?.toLong(), f.error)
     }
 
+    /** Other players' and NPC devices in the replicant's system, such as replicant interfaces and lockers. */
+    suspend fun nearby(replicant: String): Pair<List<Pair<Device, String>>?, String?> {
+        val f = api.get("nearby/$replicant", "/v1/replicants/$replicant/scan/devices", mapOf("limit" to "200"), Ttl.SYSTEM)
+        return f.data?.obj()?.objs("devices")?.map { Device(it.str("device_code"), it.str("device_type"), it.str("location")) to it.str("owner_name") } to f.error
+    }
+
     /** One device's full status, read when its popup opens. */
     suspend fun deviceDetail(code: String): Pair<DeviceDetail?, String?> {
         val f = api.get("device/$code", "/v1/devices/$code", ttlMs = Ttl.REPLICANT)

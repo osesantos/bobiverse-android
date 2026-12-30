@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
@@ -38,7 +39,16 @@ import java.time.Instant
 import kotlin.math.ln
 
 @Composable
-fun SystemScreen(state: SystemState, snap: Snapshot, now: Instant, onBack: () -> Unit, onRefresh: () -> Unit = {}, onEvents: (String) -> Unit = {}, onTravel: (String, Boolean) -> Unit = { _, _ -> }) {
+fun SystemScreen(
+    state: SystemState,
+    snap: Snapshot,
+    now: Instant,
+    onBack: () -> Unit,
+    onRefresh: () -> Unit = {},
+    onEvents: (String) -> Unit = {},
+    onNearby: (com.osesantos.bobiverse.data.Device, String) -> Unit = { _, _ -> },
+    onTravel: (String, Boolean) -> Unit = { _, _ -> },
+) {
     val sys = state.system
     var pick by rememberSaveable(state.star) { mutableStateOf(0) }
     Column(Modifier.fillMaxSize().testTag("system")) {
@@ -76,6 +86,7 @@ fun SystemScreen(state: SystemState, snap: Snapshot, now: Instant, onBack: () ->
                             }
                         }
                     }
+                    item { NearbyPanel(state.nearby, onNearby) }
                     item { SystemPanel(sys) }
                 }
             }
@@ -180,3 +191,24 @@ private fun SystemPanel(sys: StarSystem) = HudPanel("SYSTEM") {
     Fact("mining", "+%.0f%% bonus".format(sys.miningBonus))
     if (sys.events.isNotEmpty()) Fact("events", sys.events.joinToString(", "), Pal.Primary)
 }
+
+/** Other players' and NPC devices in this system; those with something to do here (interfaces, lockers) open a menu. */
+@Composable
+private fun NearbyPanel(list: List<Pair<com.osesantos.bobiverse.data.Device, String>>?, onPick: (com.osesantos.bobiverse.data.Device, String) -> Unit) =
+    HudPanel("NEARBY") {
+        when {
+            list == null -> Text("◐ scanning for other devices…", style = Mono.copy(color = Pal.Muted))
+            list.isEmpty() -> Text("no other devices in this system", style = Mono.copy(color = Pal.Muted))
+        }
+        list.orEmpty().sortedBy { (d, _) -> if (d.type in setOf("replicant_interface", "equipment_locker")) 0 else 1 }.forEach { (d, owner) ->
+            val actionable = d.type in setOf("replicant_interface", "equipment_locker")
+            Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).let { if (actionable) it.clickable { onPick(d, owner) } else it }.testTag("nearby-${d.code}"),
+                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("${d.type.replace('_', ' ')} ${d.code}", style = Mono.copy(color = if (actionable) Pal.Primary else Pal.Fg, fontWeight = if (actionable) FontWeight.Bold else FontWeight.Normal))
+                    Text(listOf(d.location, owner).filter { it.isNotEmpty() }.joinToString(" · "), style = Mono.copy(color = Pal.Muted, fontSize = Small))
+                }
+                if (actionable) Text("›", style = Mono.copy(color = Pal.Primary, fontWeight = FontWeight.Bold))
+            }
+        }
+    }

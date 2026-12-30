@@ -80,7 +80,10 @@ fun AppRoot(
                 val sys = state.system
                 if (sys != null) {
                     BackHandler(onBack = vm::closeSystem)
-                    SystemScreen(sys, state.snapshot, now, vm::closeSystem, { vm.refreshSystem() }, { vm.openMissions(it) }) { body, unscanned ->
+                    SystemScreen(
+                        sys, state.snapshot, now, vm::closeSystem, { vm.refreshSystem() }, { vm.openMissions(it) },
+                        { d, owner -> vm.openCommands(nearbyMenu(vm.catalogue, state.snapshot, d, owner)) },
+                    ) { body, unscanned ->
                         vm.openCommands(travelMenu(vm.catalogue, state.snapshot, body, scanStar = if (unscanned) sys.star else ""))
                     }
                 } else when (station) {

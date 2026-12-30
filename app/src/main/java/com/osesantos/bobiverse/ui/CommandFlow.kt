@@ -77,6 +77,16 @@ fun deviceMenu(cat: Catalogue, s: Snapshot, deviceCode: String): CmdState? {
     return CmdState("Target  $label", entries)
 }
 
+/**
+ * Commands on another player's or an NPC device here, offered by its type (a replicant interface's research and
+ * upload, an equipment locker's retrieve). [replicant] is yours, at that location.
+ */
+fun nearbyMenu(cat: Catalogue, s: Snapshot, d: Device, owner: String): CmdState {
+    val r = s.replicants.firstOrNull { it.location == d.location } ?: s.replicants.firstOrNull()
+    val label = "${d.type.replace('_', ' ')} ${d.code}" + if (owner.isNotEmpty()) " · $owner" else ""
+    return CmdState("Target  $label", cat.forDevice(d.type, emptyList()).map { CmdEntry(it, d.code, label, r?.code.orEmpty(), "at ${d.location}", d.location, r?.star.orEmpty()) })
+}
+
 /** Replicant commands (travel, scan) for one replicant. */
 fun replicantMenu(cat: Catalogue, s: Snapshot, code: String): CmdState? {
     val r = s.replicants.firstOrNull { it.code == code } ?: return null
