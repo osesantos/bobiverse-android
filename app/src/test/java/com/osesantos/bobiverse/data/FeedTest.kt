@@ -29,6 +29,8 @@ class FeedTest {
     private lateinit var server: MockWebServer
     private var now = Instant.parse("2026-12-28T12:00:30Z").toEpochMilli()
     private var status = 200
+    private var events: String? = null
+    private val asked = mutableListOf<String>()
 
     private val fixtures: JsonObject = json.parseToJsonElement(javaClass.classLoader!!.getResource("fixtures/bobctl-live.json")!!.readText()).obj()
 
@@ -37,7 +39,9 @@ class FeedTest {
         server = MockWebServer()
         server.dispatcher = object : Dispatcher() {
             override fun dispatch(request: RecordedRequest): MockResponse {
+                synchronized(asked) { asked += request.url.encodedPath }
                 if (status != 200) return MockResponse(code = status, body = """{"error":"nope"}""")
+                if (request.url.encodedPath == "/v1/events") events?.let { return MockResponse(body = it) }
                 return fixtures[request.url.encodedPath]?.let { MockResponse(body = it.toString()) } ?: MockResponse(code = 404)
             }
         }
@@ -47,8 +51,8 @@ class FeedTest {
     @After
     fun tearDown() = server.close()
 
-    private fun feed(stars: StarMemory? = StarMemory(File(tmp.root, "stars.json"))) =
-        Feed(Api(server.url("/").toString(), guardedClient(), { "tok" }, Budget({ now }, sleep = { now += it }), JsonCache(File(tmp.root, "cache"), { now })), stars, ZoneOffset.UTC)
+    private fun feed(stars: StarMemory? = StarMemory(File(tmp.root, "stars.json")), cache: String = "cache") =
+        Feed(Api(server.url("/").toString(), guardedClient(), { "tok" }, Budget({ now }, sleep = { now += it }), JsonCache(File(tmp.root, cache), { now })), stars, ZoneOffset.UTC, clock = { Instant.ofEpochMilli(now) })
 
     @Test
     fun mapsTheApiIntoASnapshot() = runTest {
@@ -121,5 +125,35 @@ class FeedTest {
         assertEquals("CORJORYX", f.origin("46B758F7", ""))
         f.origin("46B758F7", "KENUEL")
         assertEquals("KENUEL", f.origin("46B758F7", ""))
+    }
+
+    @Test
+    fun aNewDeviceEventReadsTheDevicesAgainBeforeTheirCacheRunsOut() = runTest {
+        val f = feed()
+        fun reads() = synchronized(asked) { asked.count { it == "/v1/devices" } }
+        events = """{"events":[]}"""
+        f.refresh()
+        now += 16_000
+        f.refresh()
+        assertEquals("no new events: the device list comes from the cache", 1, reads())
+        now += 16_000
+        events = """{"events":[{"id":"e9","event":"travel.arrived","device_code":"A1B2C3D4","created_at":"2026-12-28T12:01:00Z","payload":{"destination":"SOL-3"}}]}"""
+        f.refresh()
+        assertEquals("an arrival reads the devices again", 2, reads())
+    }
+
+    @Test
+    fun aTravelThatShouldHaveEndedReadsTheFleetAgain() = runTest {
+        events = """{"events":[]}"""
+        val s = feed(cache = "first").refresh()
+        val end = s.replicants.flatMap { listOfNotNull(it.task) + it.devices.mapNotNull { d -> d.task } }.minOf { it.end }
+        val f = feed(cache = "second")
+        now = end.toEpochMilli() - 5_000
+        f.refresh()
+        fun reads() = synchronized(asked) { asked.count { it == "/v1/devices" } }
+        val before = reads()
+        now = end.toEpochMilli() + 1_000
+        f.refresh()
+        assertEquals("6 s later the cache is fresh, but the travel is over", before + 1, reads())
     }
 }

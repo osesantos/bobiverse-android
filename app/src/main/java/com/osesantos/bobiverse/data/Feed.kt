@@ -14,6 +14,7 @@ class Feed(
     private val zone: ZoneId = ZoneId.systemDefault(),
     /** Keeps every event received; null keeps none. */
     val comms: CommsLog? = null,
+    private val clock: () -> Instant = Instant::now,
 ) {
     private val lastStar = mutableMapOf<String, String>()
     private var seenEvents: Set<String>? = null
@@ -28,6 +29,14 @@ class Feed(
     suspend fun refresh(): Snapshot {
         val errors = mutableListOf<String>()
         fun keep(f: Fetched) = f.also { f.error?.let(errors::add) }.data.obj()
+
+        // Events first: a new device event, or a travel or print the last read says is over, means the cached
+        // device and replicant reads are out of date, so they are read again now instead of when their TTL runs out.
+        val rawEvents = keep(api.get("events", "/v1/events", mapOf("limit" to "50"), Ttl.EVENTS)).objs("events")
+        val moved = seenEvents?.let { seen -> rawEvents.any { scalar(it["id"]) !in seen && it.str("device_code").isNotEmpty() } } == true
+        if (moved || snapshot.replicants.any { r -> overdue(r.task) || r.devices.any { overdue(it.task) } }) {
+            api.invalidate("devices", *snapshot.replicants.map { "replicants/${it.code}" }.toTypedArray())
+        }
 
         val me = keep(api.get("accounts/me", "/v1/accounts/me", ttlMs = Ttl.ME))
         val devices = keep(api.get("devices", "/v1/devices", mapOf("limit" to "100"), Ttl.DEVICES)).objs("devices")
@@ -46,7 +55,6 @@ class Feed(
             }
         val total = local.values.flatMap { it.entries }.groupBy { it.key }.mapValues { (_, es) -> es.sumOf { it.value } }
 
-        val rawEvents = keep(api.get("events", "/v1/events", mapOf("limit" to "50"), Ttl.EVENTS)).objs("events")
         runCatching { comms?.append(rawEvents) }
         val events = rawEvents.map { eventFrom(it, zone) }.sortedByDescending { it.createdAt ?: Instant.MIN }
         val withDigests = applyDigests(replicants, rawEvents).let { originFromEvents(it, events) }
@@ -92,6 +100,8 @@ class Feed(
         )
         return snapshot
     }
+
+    private fun overdue(t: Task?) = t != null && t.end.isBefore(clock())
 
     /** One star system, cached like bobctl's (systems change only through scans). */
     suspend fun system(star: String): Pair<StarSystem?, String?> {
