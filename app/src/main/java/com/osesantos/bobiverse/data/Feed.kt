@@ -45,7 +45,9 @@ class Feed(
         val replicants = me.objs("replicants").map { mr ->
             val code = mr.str("replicant_code")
             val r = keep(api.get("replicants/$code", "/v1/replicants/$code", ttlMs = Ttl.REPLICANT))
-            replicantFrom(mr, r, byReplicant[code].orEmpty().map { it.first }, origin(code, mr.str("current_star")))
+            // A device with no owner code (out of range, or a shape the docs don't show) stays on the first replicant, not lost.
+            val unowned = if (code == me.objs("replicants").first().str("replicant_code")) byReplicant[""].orEmpty() else emptyList()
+            replicantFrom(mr, r, (byReplicant[code].orEmpty() + unowned).map { it.first }, origin(code, mr.str("current_star")))
         }
 
         val inventory = api.get("inventory", "/v1/inventory", ttlMs = Ttl.INVENTORY).also { f -> f.error?.let(errors::add) }
@@ -251,7 +253,7 @@ fun deviceFrom(d: JsonObject): Pair<Device, String> {
         task = task, directive = d.str("ami_directive_status"), mined = mined,
         stowUsed = d.num("stow_used")?.toInt() ?: 0, stowCap = d.num("stow_capacity")?.toInt() ?: 0,
         tags = d.strings("tags").orEmpty(), description = d.str("short_description"),
-    ) to d.str("replicant_code")
+    ) to d.str("replicant_code").ifEmpty { d.str("owner_replicant_code") }
 }
 
 fun replicantFrom(me: JsonObject, r: JsonObject, devices: List<Device>, from: String): Replicant {

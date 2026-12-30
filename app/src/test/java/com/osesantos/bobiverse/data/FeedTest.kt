@@ -30,6 +30,7 @@ class FeedTest {
     private var now = Instant.parse("2026-12-28T12:00:30Z").toEpochMilli()
     private var status = 200
     private var events: String? = null
+    private var override: Pair<String, String>? = null
     private val asked = mutableListOf<String>()
 
     private val fixtures: JsonObject = json.parseToJsonElement(javaClass.classLoader!!.getResource("fixtures/bobctl-live.json")!!.readText()).obj()
@@ -42,6 +43,7 @@ class FeedTest {
                 synchronized(asked) { asked += request.url.encodedPath }
                 if (status != 200) return MockResponse(code = status, body = """{"error":"nope"}""")
                 if (request.url.encodedPath == "/v1/events") events?.let { return MockResponse(body = it) }
+                override?.takeIf { it.first == request.url.encodedPath }?.let { return MockResponse(body = it.second) }
                 return fixtures[request.url.encodedPath]?.let { MockResponse(body = it.toString()) } ?: MockResponse(code = 404)
             }
         }
@@ -155,5 +157,20 @@ class FeedTest {
         now = end.toEpochMilli() + 1_000
         f.refresh()
         assertEquals("6 s later the cache is fresh, but the travel is over", before + 1, reads())
+    }
+
+    @Test
+    fun aRelayInAnotherSystemIsKeptWhateverItsOwnerField() = runTest {
+        val devices = deviceFrom(json.parseToJsonElement("""{"device_code":"SR9023C1","device_type":"ftl_relay","status":"relaying","location":"MUROPE-2-L4",
+            "in_control_range":false,"owner_replicant_code":"57F0F6C8"}""").obj())
+        assertEquals("57F0F6C8", devices.second)
+        val f = feed()
+        events = """{"events":[]}"""
+        val list = fixtures["/v1/devices"]!!.obj()
+        val stray = json.parseToJsonElement("""{"device_code":"SR1","device_type":"ftl_relay","status":"relaying","location":"MUROPE-2-L4"}""")
+        val patched = kotlinx.serialization.json.JsonObject(list + ("devices" to kotlinx.serialization.json.JsonArray(list["devices"]!!.let { it as kotlinx.serialization.json.JsonArray } + stray)))
+        override = "/v1/devices" to patched.toString()
+        val s = f.refresh()
+        assertTrue("a device without an owner code still shows", s.replicants.first().devices.any { it.code == "SR1" })
     }
 }
