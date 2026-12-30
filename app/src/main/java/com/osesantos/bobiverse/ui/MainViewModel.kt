@@ -115,6 +115,9 @@ fun teleportTargets(s: com.osesantos.bobiverse.data.Snapshot, e: CmdEntry): List
     return slings + matrices
 }
 
+/** Refreshes every 3 s for 45 s after a send, reading events past their cache. */
+private const val FOLLOW_REFRESHES = 15
+
 /** The other Lagrange points, offered after the bodies (L4 sits under each planet). */
 private val LAGRANGE = listOf("L5" to "stable, behind the planet", "L1" to "towards the star", "L2" to "behind the planet, in shade", "L3" to "opposite side of the orbit")
 
@@ -137,14 +140,21 @@ class MainViewModel(
      * Refreshes every [periodMs] for as long as the caller runs. The screen runs it only while the app is
      * visible, so a backgrounded app makes no requests.
      */
-    suspend fun live(periodMs: Long = 15_000) {
+    suspend fun live(periodMs: Long = 15_000, followMs: Long = 3_000) {
         while (true) {
             if (_state.value.hasToken) refreshOnce()
-            delay(periodMs)
+            delay(if (following > 0) followMs else periodMs)
         }
     }
 
+    /** Fast refreshes left after a send: the action's events arrive within seconds, and the lists follow them. */
+    private var following = 0
+
     suspend fun refreshOnce() {
+        if (following > 0) {
+            following--
+            api.invalidate("events")
+        }
         val s = feed.refresh()
         val fresh = newAlerts(seen, s)
         seen = s.events.map { it.id }.toSet()
@@ -413,6 +423,7 @@ class MainViewModel(
             api.invalidate(*c.entry!!.spec.invalidates(c.entry.replicant).toTypedArray())
             if (c.entry.spec.name == "scan" && c.entry.star.isNotEmpty()) api.invalidate("systems/${c.entry.star}")
             _state.update { it.copy(flash = "${c.entry.spec.title} sent to ${c.entry.label}") }
+            following = FOLLOW_REFRESHES
             refreshOnce()
         }
     }

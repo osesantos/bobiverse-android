@@ -284,4 +284,16 @@ class MainViewModelTest {
         val t = e.copy(spec = v.catalogue.find("replicant", "transfer"))
         assertEquals(listOf("M2"), teleportTargets(withKit, t).map { it.value })
     }
+
+    @Test
+    fun afterASendTheEventsAreReadAgainEachRefresh() = runBlocking {
+        val v = ready()
+        v.openCommands(deviceMenu(v.catalogue, v.state.value.snapshot, "A1B2C3D4"))
+        v.pick(v.cmd().entries.first { it.spec.name == "deactivate" }).join()
+        v.send().join()
+        val before = paths.count { it == "/v1/events" }
+        v.refreshOnce()
+        v.refreshOnce()
+        assertEquals("each follow-up refresh reads events past the cache", before + 2, paths.count { it == "/v1/events" })
+    }
 }

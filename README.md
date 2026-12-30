@@ -101,7 +101,7 @@ with its deadline and the cooldown) and MEGA (the all-time contributors). A mega
 progress and needs per device type.
 
 Fixes and FTL (before M8):
-- The fleet is read again as soon as a new device event arrives, or when a travel or print should have ended, instead
+- After a send the app refreshes every 3 s for 45 s, reading events past their cache. The fleet is read again as soon as a new device event arrives, or when a travel or print should have ended, instead
   of waiting for the cache (60 s for devices), so arrivals and progress match.
 - SYSTEM (third tab) opens the system your first replicant is in; back lists every star you have something in.
 - Travel lists each planet's Lagrange L4 right under it, and L5, L1, L2, L3 after the bodies.
