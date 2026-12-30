@@ -75,4 +75,19 @@ class ParityFormsTest {
         compose.onNodeWithTag("check-T1").performClick()
         assertEquals("A1, T1", value)
     }
+
+    @Test
+    fun collectWhereNoStockIsKnownStillListsEveryResource() {
+        val hauler = Device("6EED37F2", "transport_hauler", location = "HELKLEUS-1", cargoCap = 80, commands = listOf("collect_resources"))
+        val s = snap.copy(
+            replicants = listOf(snap.replicants[0].copy(devices = listOf(hauler))),
+            localInventory = mapOf("HELKLEUS-BELT-1" to mapOf("structural" to 603)),
+        )
+        val c = collectForm(s, deviceMenu(cat, s, "6EED37F2")!!.entries.single())
+        assertEquals(com.osesantos.bobiverse.data.RESOURCES.toSet(), c.stock.keys)
+        assertEquals("only free cargo caps it", 80, c.maxFor("structural", emptyMap()))
+        assertEquals("no stock known at HELKLEUS-1 · stock is at HELKLEUS-BELT-1", c.stockNote)
+        compose.setContent { BobTheme { CommandBody(c, {}, { _, _ -> }, {}, {}, {}, {}) } }
+        compose.onNodeWithTag("more-rares").assertExists()
+    }
 }

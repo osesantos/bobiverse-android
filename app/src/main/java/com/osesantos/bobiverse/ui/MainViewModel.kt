@@ -181,7 +181,8 @@ class MainViewModel(
         val (page, next, error) = feed.messages(if (more) cur?.next else null)
         _state.update { st ->
             val base = if (more) st.inbox?.messages.orEmpty() else emptyList()
-            st.copy(inbox = InboxState(base + page, next, false, error.orEmpty()))
+            val all = (base + page).distinctBy { it.id }.sortedWith(compareByDescending<com.osesantos.bobiverse.data.Message> { it.createdAt }.thenByDescending { it.id })
+            st.copy(inbox = InboxState(all, next, false, error.orEmpty()))
         }
     }
 
@@ -234,21 +235,19 @@ class MainViewModel(
         val s = _state.value.snapshot
         val device = s.replicants.flatMap { it.devices }.firstOrNull { it.code == entry.target }
         var args = entry.prefill
-        var stock = emptyMap<String, Int>()
-        var free = -1
-        if (entry.spec.name == "collect_resources" && device != null) {
-            // Collect is chosen per stocked resource, prefilled with the entry's amounts (or everything), limited to what fits.
-            stock = s.localInventory[device.location].orEmpty().filterValues { it > 0 }
-            if (device.cargoCap > 0) free = device.cargoCap - device.cargoUsed
-            val want = runCatching { com.osesantos.bobiverse.data.parseResources(args["resources"].orEmpty()) }.getOrDefault(emptyMap()).ifEmpty { stock }
-            args = args + ("resources" to com.osesantos.bobiverse.data.amounts(com.osesantos.bobiverse.data.fitCargo(want, stock, device)))
-        }
+        val collect = if (entry.spec.name == "collect_resources" && device != null) collectForm(s, entry) else null
+        collect?.let { args = it.args }
         if (device != null && entry.spec.args.any { it.kind == "device_list" }) {
             val star = s.replicants.first { r -> r.devices.any { it.code == device.code } }.star
             val (_, ticked) = fleetChoices(s, star, device, entry.spec.name == "release")
             args = args + entry.spec.args.filter { it.kind == "device_list" }.associate { it.name to ticked.sorted().joinToString(", ") }
         }
-        cmd { it.copy(stage = Stage.FORM, entry = entry, args = args, choices = emptyMap(), error = "", preview = "", result = "", request = null, stock = stock, free = free) }
+        cmd {
+            it.copy(
+                stage = Stage.FORM, entry = entry, args = args, choices = emptyMap(), error = "", preview = "", result = "", request = null,
+                stock = collect?.stock.orEmpty(), free = collect?.free ?: -1, stockNote = collect?.stockNote.orEmpty(),
+            )
+        }
         if (entry.spec.args.isEmpty()) {
             toReview()
             return@launch

@@ -172,9 +172,10 @@ private fun StockRows(c: CmdState, value: String, onChange: (String) -> Unit) = 
             Text("%4d".format(n), Modifier.testTag("load-$res"), style = Mono.copy(fontWeight = FontWeight.Bold))
             Text("+", Modifier.tap("more-$res") { set(res, n + 10) }, style = Mono.copy(color = Pal.Primary, fontWeight = FontWeight.Bold))
             Text("MAX", Modifier.tap("max-$res") { set(res, Int.MAX_VALUE) }, style = Mono.copy(color = Pal.Primary, fontSize = Small))
-            Text(" of ${c.stock[res]}", style = Mono.copy(color = Pal.Muted, fontSize = Small))
+            Text(if (c.stockNote.isEmpty()) " of ${c.stock[res]}" else " of ?", style = Mono.copy(color = Pal.Muted, fontSize = Small))
         }
     }
+    if (c.stockNote.isNotEmpty()) Text("⚠ ${c.stockNote}", Modifier.padding(bottom = 6.dp).testTag("stock-note"), style = Mono.copy(color = Pal.Orange, fontSize = Small))
     val total = load.values.sum()
     Text("total $total" + if (c.free >= 0) " · ${c.free - total} free" else "", style = Mono.copy(color = Pal.Muted))
 }

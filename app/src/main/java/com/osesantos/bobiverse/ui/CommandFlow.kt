@@ -47,6 +47,8 @@ data class CmdState(
     val stock: Map<String, Int> = emptyMap(),
     /** Free cargo for collect, or -1 when the hold has no known capacity. */
     val free: Int = -1,
+    /** Collect: why the rows are not capped by stock, such as "no stock known at HELKLEUS-1 · stock is at …". */
+    val stockNote: String = "",
 ) {
     /** The most of [res] that can be loaded: what is stocked, and what still fits beside the other rows. */
     fun maxFor(res: String, load: Map<String, Int>): Int {
@@ -101,6 +103,24 @@ fun travelMenu(cat: Catalogue, s: Snapshot, dest: String, note: String = "", sca
     val scan = if (scanStar.isEmpty()) emptyList() else s.replicants.filter { it.star == scanStar }
         .map { CmdEntry(cat.find("replicant", "scan"), it.code, "${it.name} (system not scanned)", it.code, star = it.star) }
     return CmdState("Destination  $dest" + if (note.isNotEmpty()) " · $note" else "", entries + scan)
+}
+
+/**
+ * Collect as a list of resources, like bobctl: the stock where the transport is, prefilled with the entry's amounts
+ * (or everything) limited to what fits. Where no stock is known every resource is listed, capped only by free cargo,
+ * with a note saying where the stock is.
+ */
+fun collectForm(s: Snapshot, entry: CmdEntry): CmdState {
+    val d = s.replicants.flatMap { it.devices }.first { it.code == entry.target }
+    val here = s.localInventory[d.location].orEmpty().filterValues { it > 0 }
+    val free = if (d.cargoCap > 0) d.cargoCap - d.cargoUsed else -1
+    val stock = here.ifEmpty { com.osesantos.bobiverse.data.RESOURCES.associateWith { if (free >= 0) free else 9_999 } }
+    val note = if (here.isNotEmpty()) "" else "no stock known at ${d.location}" +
+        s.localInventory.filterValues { st -> st.values.any { it > 0 } }.keys.sorted().takeIf { it.isNotEmpty() }?.let { " · stock is at " + it.joinToString(", ") }.orEmpty()
+    val want = runCatching { com.osesantos.bobiverse.data.parseResources(entry.prefill["resources"].orEmpty()) }.getOrDefault(emptyMap())
+        .ifEmpty { here }
+    val load = com.osesantos.bobiverse.data.fitCargo(want, stock, d)
+    return CmdState("Target  ${entry.label}", listOf(entry), Stage.FORM, entry, entry.prefill + ("resources" to com.osesantos.bobiverse.data.amounts(load)), stock = stock, free = free, stockNote = note)
 }
 
 /** The device types each controller kind runs, as bobctl. */

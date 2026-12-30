@@ -61,4 +61,19 @@ class InboxTest {
         assertNull("the last page has no cursor", end)
         assertEquals("1426799", server.takeRequest().let { server.takeRequest().url.queryParameter("cursor") })
     }
+
+    @Test
+    fun theInboxShowsTheNewestFirst() = runTest {
+        server.enqueue(
+            MockResponse(
+                body = """{"messages":[
+                {"id":1,"title":"old","is_read":true,"created_at":"2026-12-28T10:00:00+00:00"},
+                {"id":3,"title":"newest","is_read":false,"created_at":"2026-12-30T10:00:00+00:00"},
+                {"id":2,"title":"middle","is_read":true,"created_at":"2026-12-29T10:00:00+00:00"}],"next_cursor":null}""",
+            ),
+        )
+        val (page, _, _) = Feed(api(), null).messages()
+        assertEquals(listOf("newest", "middle", "old"), page.map { it.title })
+        assertEquals("the first page asks for the latest messages", "true", server.takeRequest().url.queryParameter("latest"))
+    }
 }

@@ -106,7 +106,8 @@ class Feed(
 
     /** The inbox, newest first: one page and the cursor for the next (null at the end). */
     suspend fun messages(cursor: Long? = null): Triple<List<Message>, Long?, String?> {
-        val q = mapOf("limit" to "20") + (cursor?.let { mapOf("cursor" to it.toString()) } ?: emptyMap())
+        // The first page asks for the latest messages; "latest" cannot be combined with a cursor.
+        val q = mapOf("limit" to "20") + (cursor?.let { mapOf("cursor" to it.toString()) } ?: mapOf("latest" to "true"))
         val f = api.get("messages" + (cursor?.let { "/$it" } ?: ""), "/v1/messages", q, Ttl.MESSAGES)
         val r = f.data.obj()
         val list = r.objs("messages").map {
@@ -115,7 +116,7 @@ class Feed(
                 it.bool("is_read"), parseTime(it.str("created_at")),
             )
         }
-        return Triple(list, r.num("next_cursor")?.toLong(), f.error)
+        return Triple(list.sortedWith(compareByDescending<Message> { it.createdAt }.thenByDescending { it.id }), r.num("next_cursor")?.toLong(), f.error)
     }
 
     /** The missions discovered at one body. */
