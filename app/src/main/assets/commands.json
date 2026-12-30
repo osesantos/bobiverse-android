@@ -778,6 +778,326 @@
       "args": []
     },
     {
+      "name": "enqueue_print",
+      "title": "enqueue_print",
+      "summary": "Add devices to the autofactory's print queue",
+      "scope": "device",
+      "tier": "costly",
+      "invalidates": [
+        "devices",
+        "events",
+        "replicants/{replicant}"
+      ],
+      "args": [
+        {
+          "name": "device_type",
+          "kind": "text",
+          "required": true,
+          "hint": "mining_drone"
+        },
+        {
+          "name": "quantity",
+          "kind": "number",
+          "hint": "1"
+        }
+      ]
+    },
+    {
+      "name": "dequeue_print",
+      "title": "dequeue_print",
+      "summary": "Remove one entry from the print queue",
+      "scope": "device",
+      "tier": "safe",
+      "invalidates": [
+        "devices",
+        "events",
+        "replicants/{replicant}"
+      ],
+      "args": [
+        {
+          "name": "index",
+          "kind": "number",
+          "required": true,
+          "hint": "0 is the next print"
+        }
+      ]
+    },
+    {
+      "name": "clear_queue",
+      "title": "clear_queue",
+      "summary": "Empty the whole print queue",
+      "scope": "device",
+      "tier": "irreversible",
+      "invalidates": [
+        "devices",
+        "events",
+        "replicants/{replicant}"
+      ],
+      "args": []
+    },
+    {
+      "name": "set_welcome_message",
+      "title": "set_welcome_message",
+      "summary": "Greet replicants who enter this hub's system",
+      "scope": "device",
+      "tier": "safe",
+      "invalidates": [
+        "devices",
+        "events",
+        "replicants/{replicant}"
+      ],
+      "args": [
+        {
+          "name": "message",
+          "kind": "text",
+          "required": true,
+          "hint": "up to 500 characters"
+        }
+      ]
+    },
+    {
+      "name": "rename",
+      "title": "rename",
+      "summary": "Rename a body in this hub's system",
+      "scope": "device",
+      "tier": "irreversible",
+      "invalidates": [
+        "devices",
+        "events",
+        "replicants/{replicant}"
+      ],
+      "args": [
+        {
+          "name": "designation",
+          "kind": "place",
+          "required": true
+        },
+        {
+          "name": "new_name",
+          "kind": "text",
+          "required": true,
+          "hint": "New Havana"
+        }
+      ]
+    },
+    {
+      "name": "prospect",
+      "title": "prospect",
+      "summary": "Search beyond the catalogue for new stars (once per star)",
+      "scope": "device",
+      "tier": "costly",
+      "invalidates": [
+        "devices",
+        "events",
+        "replicants/{replicant}"
+      ],
+      "args": []
+    },
+    {
+      "name": "triangulate",
+      "title": "triangulate",
+      "summary": "Locate a spectral signature (1 hour)",
+      "scope": "device",
+      "tier": "safe",
+      "invalidates": [
+        "devices",
+        "events",
+        "replicants/{replicant}"
+      ],
+      "args": [
+        {
+          "name": "signature",
+          "kind": "text",
+          "required": true,
+          "hint": "a3f7c2e8b1d94f06"
+        },
+        {
+          "name": "target",
+          "kind": "vector",
+          "required": true,
+          "hint": "-372.5, 13.1, 0"
+        }
+      ]
+    },
+    {
+      "name": "comment",
+      "title": "comment",
+      "summary": "Leave a comment on this information beacon",
+      "scope": "device",
+      "tier": "safe",
+      "invalidates": [
+        "devices",
+        "events",
+        "replicants/{replicant}"
+      ],
+      "args": [
+        {
+          "name": "message",
+          "kind": "text",
+          "required": true,
+          "hint": "up to 2000 characters"
+        }
+      ]
+    },
+    {
+      "name": "decommission",
+      "title": "decommission",
+      "summary": "Fly to an autofactory and break down (about 60% of materials back)",
+      "scope": "device",
+      "tier": "irreversible",
+      "invalidates": [
+        "devices",
+        "events",
+        "replicants/{replicant}"
+      ],
+      "args": []
+    },
+    {
+      "name": "replicate",
+      "title": "replicate",
+      "summary": "Copy this replicant into an empty matrix: a new replicant",
+      "scope": "device",
+      "tier": "irreversible",
+      "invalidates": [
+        "devices",
+        "events",
+        "replicants/{replicant}"
+      ],
+      "args": [
+        {
+          "name": "target",
+          "kind": "device_code",
+          "required": true,
+          "hint": "empty matrix code"
+        }
+      ]
+    },
+    {
+      "name": "change_owner",
+      "title": "change_owner",
+      "summary": "Give this device to another replicant",
+      "scope": "device",
+      "tier": "irreversible",
+      "invalidates": [
+        "devices",
+        "events",
+        "replicants/{replicant}"
+      ],
+      "args": [
+        {
+          "name": "target",
+          "kind": "text",
+          "required": true,
+          "hint": "replicant code"
+        }
+      ]
+    },
+    {
+      "name": "teleport",
+      "title": "teleport",
+      "summary": "Move your matrix to an empty one in another system (about 30 s offline)",
+      "scope": "replicant",
+      "tier": "irreversible",
+      "invalidates": [
+        "devices",
+        "events",
+        "replicants/{replicant}"
+      ],
+      "args": [
+        {
+          "name": "target",
+          "kind": "text",
+          "required": true,
+          "hint": "empty matrix or slingshot code"
+        }
+      ]
+    },
+    {
+      "name": "transfer",
+      "title": "transfer",
+      "summary": "Move your matrix to an empty one at this location",
+      "scope": "replicant",
+      "tier": "irreversible",
+      "invalidates": [
+        "devices",
+        "events",
+        "replicants/{replicant}"
+      ],
+      "args": [
+        {
+          "name": "target",
+          "kind": "text",
+          "required": true,
+          "hint": "empty matrix code"
+        }
+      ]
+    },
+    {
+      "name": "research",
+      "title": "research",
+      "summary": "Research a topic at this interface (once per account)",
+      "scope": "device",
+      "tier": "irreversible",
+      "types": [
+        "replicant_interface"
+      ],
+      "path": "/v1/devices/{code}/research/{topic}",
+      "invalidates": [
+        "devices",
+        "events",
+        "replicants/{replicant}"
+      ],
+      "args": [
+        {
+          "name": "topic",
+          "kind": "text",
+          "required": true,
+          "hint": "a topic from RESEARCH"
+        }
+      ]
+    },
+    {
+      "name": "upload",
+      "title": "upload",
+      "summary": "Upload one of your deployed devices here for analysis; it is destroyed",
+      "scope": "device",
+      "tier": "irreversible",
+      "types": [
+        "replicant_interface"
+      ],
+      "path": "/v1/devices/{code}/upload",
+      "invalidates": [
+        "devices",
+        "events",
+        "replicants/{replicant}"
+      ],
+      "args": [
+        {
+          "name": "device_code",
+          "kind": "device_code",
+          "required": true,
+          "hint": "a device of yours deployed here"
+        }
+      ]
+    },
+    {
+      "name": "retrieve",
+      "title": "retrieve",
+      "summary": "Take this locker's loadout (once per account)",
+      "scope": "device",
+      "tier": "irreversible",
+      "types": [
+        "equipment_locker"
+      ],
+      "path": "/v1/devices/{code}/retrieve",
+      "invalidates": [
+        "devices",
+        "events",
+        "replicants/{replicant}"
+      ],
+      "args": []
+    },
+    {
       "name": "resolve",
       "title": "resolve",
       "summary": "Hand over the requirements and complete the event",
@@ -1432,6 +1752,236 @@
     },
     {
       "command": 39,
+      "target": "57F0F6C8",
+      "args": {
+        "device_type": "SOL-BELT-1",
+        "quantity": "3"
+      },
+      "request": {
+        "method": "POST",
+        "path": "/v1/devices/57F0F6C8",
+        "body": {
+          "command": "enqueue_print",
+          "device_type": "SOL-BELT-1",
+          "quantity": 3
+        }
+      }
+    },
+    {
+      "command": 40,
+      "target": "57F0F6C8",
+      "args": {
+        "index": "3"
+      },
+      "request": {
+        "method": "POST",
+        "path": "/v1/devices/57F0F6C8",
+        "body": {
+          "command": "dequeue_print",
+          "index": 3
+        }
+      }
+    },
+    {
+      "command": 41,
+      "target": "57F0F6C8",
+      "args": {},
+      "request": {
+        "method": "POST",
+        "path": "/v1/devices/57F0F6C8",
+        "body": {
+          "command": "clear_queue"
+        }
+      }
+    },
+    {
+      "command": 42,
+      "target": "57F0F6C8",
+      "args": {
+        "message": "SOL-BELT-1"
+      },
+      "request": {
+        "method": "POST",
+        "path": "/v1/devices/57F0F6C8",
+        "body": {
+          "command": "set_welcome_message",
+          "message": "SOL-BELT-1"
+        }
+      }
+    },
+    {
+      "command": 43,
+      "target": "57F0F6C8",
+      "args": {
+        "designation": "SOL-BELT-1",
+        "new_name": "SOL-BELT-1"
+      },
+      "request": {
+        "method": "POST",
+        "path": "/v1/devices/57F0F6C8",
+        "body": {
+          "command": "rename",
+          "designation": "SOL-BELT-1",
+          "new_name": "SOL-BELT-1"
+        }
+      }
+    },
+    {
+      "command": 44,
+      "target": "57F0F6C8",
+      "args": {},
+      "request": {
+        "method": "POST",
+        "path": "/v1/devices/57F0F6C8",
+        "body": {
+          "command": "prospect"
+        }
+      }
+    },
+    {
+      "command": 45,
+      "target": "57F0F6C8",
+      "args": {
+        "signature": "SOL-BELT-1",
+        "target": "-372.5, 13.1, 0"
+      },
+      "request": {
+        "method": "POST",
+        "path": "/v1/devices/57F0F6C8",
+        "body": {
+          "command": "triangulate",
+          "signature": "SOL-BELT-1",
+          "target": [
+            -372.5,
+            13.1,
+            0
+          ]
+        }
+      }
+    },
+    {
+      "command": 46,
+      "target": "57F0F6C8",
+      "args": {
+        "message": "SOL-BELT-1"
+      },
+      "request": {
+        "method": "POST",
+        "path": "/v1/devices/57F0F6C8",
+        "body": {
+          "command": "comment",
+          "message": "SOL-BELT-1"
+        }
+      }
+    },
+    {
+      "command": 47,
+      "target": "57F0F6C8",
+      "args": {},
+      "request": {
+        "method": "POST",
+        "path": "/v1/devices/57F0F6C8",
+        "body": {
+          "command": "decommission"
+        }
+      }
+    },
+    {
+      "command": 48,
+      "target": "57F0F6C8",
+      "args": {
+        "target": "A1B2C3D4"
+      },
+      "request": {
+        "method": "POST",
+        "path": "/v1/devices/57F0F6C8",
+        "body": {
+          "command": "replicate",
+          "target": "A1B2C3D4"
+        }
+      }
+    },
+    {
+      "command": 49,
+      "target": "57F0F6C8",
+      "args": {
+        "target": "SOL-BELT-1"
+      },
+      "request": {
+        "method": "POST",
+        "path": "/v1/devices/57F0F6C8",
+        "body": {
+          "command": "change_owner",
+          "target": "SOL-BELT-1"
+        }
+      }
+    },
+    {
+      "command": 50,
+      "target": "57F0F6C8",
+      "args": {
+        "target": "SOL-BELT-1"
+      },
+      "request": {
+        "method": "POST",
+        "path": "/v1/replicants/57F0F6C8/teleport",
+        "body": {
+          "target": "SOL-BELT-1"
+        }
+      }
+    },
+    {
+      "command": 51,
+      "target": "57F0F6C8",
+      "args": {
+        "target": "SOL-BELT-1"
+      },
+      "request": {
+        "method": "POST",
+        "path": "/v1/replicants/57F0F6C8/transfer",
+        "body": {
+          "target": "SOL-BELT-1"
+        }
+      }
+    },
+    {
+      "command": 52,
+      "target": "57F0F6C8",
+      "args": {
+        "topic": "SOL-BELT-1"
+      },
+      "request": {
+        "method": "POST",
+        "path": "/v1/devices/57F0F6C8/research/SOL-BELT-1",
+        "body": {}
+      }
+    },
+    {
+      "command": 53,
+      "target": "57F0F6C8",
+      "args": {
+        "device_code": "A1B2C3D4"
+      },
+      "request": {
+        "method": "POST",
+        "path": "/v1/devices/57F0F6C8/upload",
+        "body": {
+          "device_code": "A1B2C3D4"
+        }
+      }
+    },
+    {
+      "command": 54,
+      "target": "57F0F6C8",
+      "args": {},
+      "request": {
+        "method": "POST",
+        "path": "/v1/devices/57F0F6C8/retrieve",
+        "body": {}
+      }
+    },
+    {
+      "command": 55,
       "target": "SOL-2/SOL-2-EVT-001",
       "args": {},
       "request": {
@@ -1441,7 +1991,7 @@
       }
     },
     {
-      "command": 40,
+      "command": 56,
       "target": "57F0F6C8",
       "args": {},
       "request": {
