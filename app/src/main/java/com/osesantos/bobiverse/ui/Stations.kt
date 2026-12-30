@@ -367,7 +367,10 @@ fun BobnetChat(b: BobnetState?, now: Instant, onChannel: (String) -> Unit, onSay
     }
     if (b.error.isNotEmpty()) Text("✘ ${b.error}", style = Mono.copy(color = Pal.Red, fontSize = Small))
     val shown = b.messages.orEmpty().filter { b.channel.isEmpty() || it.channel == b.channel }.reversed()
-    LazyColumn(Modifier.weight(1f), reverseLayout = false) {
+    // Opens on the newest line, at the bottom, and follows new ones.
+    val list = androidx.compose.foundation.lazy.rememberLazyListState()
+    androidx.compose.runtime.LaunchedEffect(shown.size, b.channel) { if (shown.isNotEmpty()) list.scrollToItem(shown.size - 1) }
+    LazyColumn(Modifier.weight(1f), state = list) {
         if (b.messages == null) item { Text("◐ reading the relay's log…", style = Mono.copy(color = Pal.Muted)) }
         else if (shown.isEmpty()) item { Text("quiet on ${b.channel.ifEmpty { "BobNet" }}", style = Mono.copy(color = Pal.Muted)) }
         items(shown.size) { i ->

@@ -1,5 +1,6 @@
 package com.osesantos.bobiverse.ui
 
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -43,5 +44,15 @@ class BobnetTest {
     fun withoutARelayItSaysWhatIsMissing() {
         compose.setContent { BobTheme { BobnetChat(BobnetState(error = "BobNet needs an active FTL relay or system hub"), Instant.now(), {}) { _, _ -> } } }
         compose.onNodeWithText("BobNet needs an active FTL relay or system hub").assertExists()
+    }
+
+    @Test
+    fun itOpensScrolledToTheNewestLineAtTheBottom() {
+        val many = (1..40).map { com.osesantos.bobiverse.data.Chat("$it", "#general", "Bob", "SOL", "line $it", Instant.parse("2026-05-27T07:00:00Z").minusSeconds(it.toLong())) }
+        compose.setContent { BobTheme { BobnetChat(BobnetState("SR9023C1", "", many), Instant.parse("2026-05-27T08:00:00Z"), {}) { _, _ -> } } }
+        compose.onNodeWithText("line 1").assertIsDisplayed()
+        compose.onNodeWithText("line 2").assertIsDisplayed()
+        org.junit.Assert.assertTrue("oldest to newest, newest at the bottom",
+            compose.onNodeWithText("line 2").fetchSemanticsNode().boundsInRoot.top < compose.onNodeWithText("line 1").fetchSemanticsNode().boundsInRoot.top)
     }
 }
