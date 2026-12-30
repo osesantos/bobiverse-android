@@ -1,0 +1,1276 @@
+{
+  "commands": [
+    {
+      "name": "travel",
+      "title": "travel",
+      "summary": "Fly the vessel to a location or star",
+      "scope": "replicant",
+      "tier": "costly",
+      "preview": true,
+      "invalidates": [
+        "devices",
+        "events",
+        "replicants/{replicant}"
+      ],
+      "args": [
+        {
+          "name": "destination",
+          "kind": "text",
+          "required": true,
+          "hint": "SOL-BELT-1, or a star such as PORRAMA"
+        }
+      ]
+    },
+    {
+      "name": "scan",
+      "title": "scan",
+      "summary": "Scan the current system",
+      "scope": "replicant",
+      "tier": "safe",
+      "invalidates": [
+        "devices",
+        "events",
+        "replicants/{replicant}"
+      ],
+      "args": []
+    },
+    {
+      "name": "print",
+      "title": "print",
+      "summary": "Print a device on the vessel's printer",
+      "scope": "replicant",
+      "tier": "costly",
+      "invalidates": [
+        "devices",
+        "events",
+        "replicants/{replicant}",
+        "inventory"
+      ],
+      "args": [
+        {
+          "name": "device_type",
+          "kind": "text",
+          "required": true,
+          "hint": "mining_drone"
+        }
+      ]
+    },
+    {
+      "name": "deploy",
+      "title": "deploy",
+      "summary": "Deploy from the hold to the current location",
+      "scope": "device",
+      "tier": "safe",
+      "invalidates": [
+        "devices",
+        "events",
+        "replicants/{replicant}",
+        "inventory"
+      ],
+      "args": []
+    },
+    {
+      "name": "stow",
+      "title": "stow",
+      "summary": "Stow back into the owner's vessel",
+      "scope": "device",
+      "tier": "safe",
+      "invalidates": [
+        "devices",
+        "events",
+        "replicants/{replicant}",
+        "inventory"
+      ],
+      "args": []
+    },
+    {
+      "name": "recall",
+      "title": "recall",
+      "summary": "Come home and stow",
+      "scope": "device",
+      "tier": "safe",
+      "invalidates": [
+        "devices",
+        "events",
+        "replicants/{replicant}"
+      ],
+      "args": []
+    },
+    {
+      "name": "start_mining",
+      "title": "start_mining",
+      "summary": "Start mining a resource, or salvage from a site",
+      "scope": "device",
+      "tier": "safe",
+      "invalidates": [
+        "devices",
+        "events",
+        "replicants/{replicant}",
+        "inventory"
+      ],
+      "args": [
+        {
+          "name": "resource_type",
+          "kind": "resource",
+          "required": true
+        },
+        {
+          "name": "target",
+          "kind": "site",
+          "hint": "site, e.g. SOL-4-SAL-1 · blank: any"
+        }
+      ]
+    },
+    {
+      "name": "retarget",
+      "title": "retarget",
+      "summary": "Switch the mined resource",
+      "scope": "device",
+      "tier": "safe",
+      "invalidates": [
+        "devices",
+        "events",
+        "replicants/{replicant}"
+      ],
+      "args": [
+        {
+          "name": "resource_type",
+          "kind": "resource",
+          "required": true
+        }
+      ]
+    },
+    {
+      "name": "deactivate",
+      "title": "deactivate",
+      "summary": "Stop what the device is doing (a searching drone loses its site)",
+      "scope": "device",
+      "tier": "safe",
+      "invalidates": [
+        "devices",
+        "events",
+        "replicants/{replicant}"
+      ],
+      "args": []
+    },
+    {
+      "name": "travel",
+      "title": "travel",
+      "summary": "Fly the device to a location in this system",
+      "scope": "device",
+      "tier": "costly",
+      "preview": true,
+      "invalidates": [
+        "devices",
+        "events",
+        "replicants/{replicant}"
+      ],
+      "args": [
+        {
+          "name": "destination",
+          "kind": "place",
+          "required": true,
+          "hint": "CORJORYX-2, or a belt such as CORJORYX-BELT-1"
+        }
+      ]
+    },
+    {
+      "name": "scan",
+      "title": "scan",
+      "summary": "Scan the planet, moon or belt the drone is at",
+      "scope": "device",
+      "tier": "safe",
+      "invalidates": [
+        "devices",
+        "events",
+        "replicants/{replicant}"
+      ],
+      "args": []
+    },
+    {
+      "name": "collect_resources",
+      "title": "collect_resources",
+      "summary": "Load resources from this location into the cargo hold",
+      "scope": "device",
+      "tier": "safe",
+      "invalidates": [
+        "devices",
+        "events",
+        "replicants/{replicant}",
+        "inventory"
+      ],
+      "args": [
+        {
+          "name": "resources",
+          "kind": "resource_list",
+          "required": true,
+          "hint": "250 conductive, 100 silicates"
+        }
+      ]
+    },
+    {
+      "name": "deposit_resources",
+      "title": "deposit_resources",
+      "summary": "Unload cargo here (leave blank to empty the hold)",
+      "scope": "device",
+      "tier": "safe",
+      "invalidates": [
+        "devices",
+        "events",
+        "replicants/{replicant}",
+        "inventory"
+      ],
+      "args": [
+        {
+          "name": "resources",
+          "kind": "resource_list",
+          "hint": "blank empties the hold"
+        }
+      ]
+    },
+    {
+      "name": "repair",
+      "title": "repair",
+      "summary": "Repair one of your devices (only while no directive runs)",
+      "scope": "device",
+      "tier": "safe",
+      "invalidates": [
+        "devices",
+        "events",
+        "replicants/{replicant}"
+      ],
+      "args": [
+        {
+          "name": "target",
+          "kind": "device_code",
+          "required": true,
+          "hint": "device code, such as A473F411"
+        }
+      ]
+    },
+    {
+      "name": "adopt",
+      "title": "adopt",
+      "summary": "Bring devices into this controller's fleet",
+      "scope": "device",
+      "tier": "safe",
+      "invalidates": [
+        "devices",
+        "events",
+        "replicants/{replicant}"
+      ],
+      "args": [
+        {
+          "name": "devices",
+          "kind": "device_list",
+          "required": true,
+          "hint": "A1B2C3D4, E5F60718"
+        }
+      ]
+    },
+    {
+      "name": "release",
+      "title": "release",
+      "summary": "Hand devices back to direct control",
+      "scope": "device",
+      "tier": "safe",
+      "invalidates": [
+        "devices",
+        "events",
+        "replicants/{replicant}"
+      ],
+      "args": [
+        {
+          "name": "devices",
+          "kind": "device_list",
+          "required": true,
+          "hint": "A1B2C3D4, E5F60718"
+        }
+      ]
+    },
+    {
+      "name": "launch",
+      "title": "launch",
+      "summary": "Deploy the fleet and start the directive",
+      "scope": "device",
+      "tier": "safe",
+      "invalidates": [
+        "devices",
+        "events",
+        "replicants/{replicant}"
+      ],
+      "args": []
+    },
+    {
+      "name": "withdraw",
+      "title": "withdraw",
+      "summary": "Recall the fleet and pause; in-flight work stops",
+      "scope": "device",
+      "tier": "safe",
+      "invalidates": [
+        "devices",
+        "events",
+        "replicants/{replicant}"
+      ],
+      "args": []
+    },
+    {
+      "name": "assemble",
+      "title": "assemble",
+      "summary": "Bring the fleet to the controller, directive kept",
+      "scope": "device",
+      "tier": "safe",
+      "invalidates": [
+        "devices",
+        "events",
+        "replicants/{replicant}"
+      ],
+      "args": []
+    },
+    {
+      "name": "activate",
+      "title": "activate",
+      "summary": "Resume a paused directive",
+      "scope": "device",
+      "tier": "safe",
+      "invalidates": [
+        "devices",
+        "events",
+        "replicants/{replicant}"
+      ],
+      "args": []
+    },
+    {
+      "name": "clear_directive",
+      "title": "clear_directive",
+      "summary": "Drop the current directive",
+      "scope": "device",
+      "tier": "safe",
+      "invalidates": [
+        "devices",
+        "events",
+        "replicants/{replicant}"
+      ],
+      "args": []
+    },
+    {
+      "name": "set_directive",
+      "title": "directive delivery",
+      "summary": "Move exact amounts from one place to another, then stop",
+      "scope": "device",
+      "tier": "safe",
+      "directive": "delivery",
+      "controller": "transport",
+      "invalidates": [
+        "devices",
+        "events",
+        "replicants/{replicant}"
+      ],
+      "args": [
+        {
+          "name": "collect",
+          "kind": "place",
+          "required": true,
+          "hint": "SOL-BELT-1",
+          "key": "configuration.route.collect"
+        },
+        {
+          "name": "deliver",
+          "kind": "place",
+          "required": true,
+          "hint": "SOL-3-L4",
+          "key": "configuration.route.deliver"
+        },
+        {
+          "name": "requirement",
+          "kind": "resource_list",
+          "required": true,
+          "hint": "250 conductive, 100 silicates",
+          "key": "configuration.requirement"
+        }
+      ]
+    },
+    {
+      "name": "set_directive",
+      "title": "directive shuttle",
+      "summary": "Keep moving everything between two places in this system",
+      "scope": "device",
+      "tier": "safe",
+      "directive": "shuttle",
+      "controller": "transport",
+      "invalidates": [
+        "devices",
+        "events",
+        "replicants/{replicant}"
+      ],
+      "args": [
+        {
+          "name": "collect",
+          "kind": "place",
+          "required": true,
+          "hint": "SOL-BELT-1",
+          "key": "configuration.collect"
+        },
+        {
+          "name": "deliver",
+          "kind": "place",
+          "required": true,
+          "hint": "SOL-3-L4",
+          "key": "configuration.deliver"
+        },
+        {
+          "name": "priority",
+          "kind": "resource_names",
+          "hint": "carbon, rares · blank: none",
+          "key": "configuration.priority"
+        }
+      ]
+    },
+    {
+      "name": "set_directive",
+      "title": "directive ferry",
+      "summary": "Shuttle between systems linked by FTL",
+      "scope": "device",
+      "tier": "safe",
+      "directive": "ferry",
+      "controller": "transport",
+      "invalidates": [
+        "devices",
+        "events",
+        "replicants/{replicant}"
+      ],
+      "args": [
+        {
+          "name": "collect",
+          "kind": "text",
+          "required": true,
+          "hint": "TARAZEDAR-BELT-1",
+          "key": "configuration.collect"
+        },
+        {
+          "name": "deliver",
+          "kind": "text",
+          "required": true,
+          "hint": "SOL-3-L4",
+          "key": "configuration.deliver"
+        },
+        {
+          "name": "priority",
+          "kind": "resource_names",
+          "hint": "carbon, rares · blank: none",
+          "key": "configuration.priority"
+        }
+      ]
+    },
+    {
+      "name": "set_directive",
+      "title": "directive consolidate",
+      "summary": "Sweep resources from the whole system to one place",
+      "scope": "device",
+      "tier": "safe",
+      "directive": "consolidate",
+      "controller": "transport",
+      "invalidates": [
+        "devices",
+        "events",
+        "replicants/{replicant}"
+      ],
+      "args": [
+        {
+          "name": "deliver",
+          "kind": "place",
+          "required": true,
+          "hint": "SOL-3-L4",
+          "key": "configuration.deliver"
+        },
+        {
+          "name": "priority",
+          "kind": "resource_names",
+          "hint": "carbon, rares · blank: none",
+          "key": "configuration.priority"
+        }
+      ]
+    },
+    {
+      "name": "set_directive",
+      "title": "directive gather_resources",
+      "summary": "Mine exact amounts, then stop (drones at one location)",
+      "scope": "device",
+      "tier": "safe",
+      "directive": "gather_resources",
+      "controller": "mining",
+      "invalidates": [
+        "devices",
+        "events",
+        "replicants/{replicant}"
+      ],
+      "args": [
+        {
+          "name": "amounts",
+          "kind": "resource_list",
+          "required": true,
+          "hint": "60 structural, 30 conductive",
+          "key": "configuration"
+        }
+      ]
+    },
+    {
+      "name": "set_directive",
+      "title": "directive gather_evenly",
+      "summary": "Spread the drones evenly over the resources",
+      "scope": "device",
+      "tier": "safe",
+      "directive": "gather_evenly",
+      "controller": "mining",
+      "invalidates": [
+        "devices",
+        "events",
+        "replicants/{replicant}"
+      ],
+      "args": []
+    },
+    {
+      "name": "set_directive",
+      "title": "directive maintain_ratios",
+      "summary": "Keep stockpiles in proportion",
+      "scope": "device",
+      "tier": "safe",
+      "directive": "maintain_ratios",
+      "controller": "mining",
+      "invalidates": [
+        "devices",
+        "events",
+        "replicants/{replicant}"
+      ],
+      "args": [
+        {
+          "name": "ratios",
+          "kind": "ratios",
+          "required": true,
+          "hint": "0.5 structural, 0.25 conductive",
+          "key": "configuration"
+        }
+      ]
+    },
+    {
+      "name": "set_directive",
+      "title": "directive deplete_smallest",
+      "summary": "Mine the scarcest resource first",
+      "scope": "device",
+      "tier": "safe",
+      "directive": "deplete_smallest",
+      "controller": "mining",
+      "invalidates": [
+        "devices",
+        "events",
+        "replicants/{replicant}"
+      ],
+      "args": []
+    },
+    {
+      "name": "set_directive",
+      "title": "directive gather_salvage",
+      "summary": "Send every drone to a salvage location until it is empty",
+      "scope": "device",
+      "tier": "safe",
+      "directive": "gather_salvage",
+      "controller": "mining",
+      "invalidates": [
+        "devices",
+        "events",
+        "replicants/{replicant}"
+      ],
+      "args": [
+        {
+          "name": "location",
+          "kind": "place",
+          "required": true,
+          "hint": "CORJORYX-1",
+          "key": "configuration.location"
+        },
+        {
+          "name": "recall",
+          "kind": "bool",
+          "key": "configuration.recall",
+          "choices": [
+            "yes",
+            "no"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "set_directive",
+      "title": "directive survey_system",
+      "summary": "Scan the planets and moons of this system",
+      "scope": "device",
+      "tier": "safe",
+      "directive": "survey_system",
+      "controller": "survey",
+      "invalidates": [
+        "devices",
+        "events",
+        "replicants/{replicant}"
+      ],
+      "args": [
+        {
+          "name": "planets",
+          "kind": "text",
+          "key": "configuration.planets",
+          "choices": [
+            "all",
+            "none"
+          ]
+        },
+        {
+          "name": "moons",
+          "kind": "text",
+          "key": "configuration.moons",
+          "choices": [
+            "all",
+            "none"
+          ]
+        },
+        {
+          "name": "recall",
+          "kind": "bool",
+          "key": "configuration.recall",
+          "choices": [
+            "yes",
+            "no"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "set_directive",
+      "title": "directive belt_search",
+      "summary": "Keep hunting the belt for new sites",
+      "scope": "device",
+      "tier": "safe",
+      "directive": "belt_search",
+      "controller": "survey",
+      "invalidates": [
+        "devices",
+        "events",
+        "replicants/{replicant}"
+      ],
+      "args": []
+    },
+    {
+      "name": "set_directive",
+      "title": "directive patrol",
+      "summary": "Repair your most damaged device in the system, then the next",
+      "scope": "device",
+      "tier": "safe",
+      "directive": "patrol",
+      "controller": "maintenance",
+      "invalidates": [
+        "devices",
+        "events",
+        "replicants/{replicant}"
+      ],
+      "args": []
+    },
+    {
+      "name": "resolve",
+      "title": "resolve",
+      "summary": "Hand over the requirements and complete the event",
+      "scope": "event",
+      "tier": "costly",
+      "invalidates": [
+        "devices",
+        "events",
+        "replicants/{replicant}",
+        "inventory"
+      ],
+      "args": []
+    },
+    {
+      "name": "search",
+      "title": "search",
+      "summary": "Find and track a new resource site on this belt",
+      "scope": "device",
+      "tier": "safe",
+      "invalidates": [
+        "devices",
+        "events",
+        "replicants/{replicant}"
+      ],
+      "args": []
+    }
+  ],
+  "examples": [
+    {
+      "command": 0,
+      "target": "57F0F6C8",
+      "args": {
+        "destination": "SOL-BELT-1"
+      },
+      "request": {
+        "method": "POST",
+        "path": "/v1/replicants/57F0F6C8/travel",
+        "body": {
+          "destination": "SOL-BELT-1"
+        }
+      },
+      "preview": {
+        "method": "POST",
+        "path": "/v1/replicants/57F0F6C8/travel",
+        "body": {
+          "destination": "SOL-BELT-1",
+          "dry_run": true
+        }
+      }
+    },
+    {
+      "command": 1,
+      "target": "57F0F6C8",
+      "args": {},
+      "request": {
+        "method": "POST",
+        "path": "/v1/replicants/57F0F6C8/scan",
+        "body": {}
+      }
+    },
+    {
+      "command": 2,
+      "target": "57F0F6C8",
+      "args": {
+        "device_type": "SOL-BELT-1"
+      },
+      "request": {
+        "method": "POST",
+        "path": "/v1/replicants/57F0F6C8/print",
+        "body": {
+          "device_type": "SOL-BELT-1"
+        }
+      }
+    },
+    {
+      "command": 3,
+      "target": "57F0F6C8",
+      "args": {},
+      "request": {
+        "method": "POST",
+        "path": "/v1/devices/57F0F6C8",
+        "body": {
+          "command": "deploy"
+        }
+      }
+    },
+    {
+      "command": 4,
+      "target": "57F0F6C8",
+      "args": {},
+      "request": {
+        "method": "POST",
+        "path": "/v1/devices/57F0F6C8",
+        "body": {
+          "command": "stow"
+        }
+      }
+    },
+    {
+      "command": 5,
+      "target": "57F0F6C8",
+      "args": {},
+      "request": {
+        "method": "POST",
+        "path": "/v1/devices/57F0F6C8",
+        "body": {
+          "command": "recall"
+        }
+      }
+    },
+    {
+      "command": 6,
+      "target": "57F0F6C8",
+      "args": {
+        "resource_type": "carbon",
+        "target": "SOL-4-SAL-1"
+      },
+      "request": {
+        "method": "POST",
+        "path": "/v1/devices/57F0F6C8",
+        "body": {
+          "command": "start_mining",
+          "resource_type": "carbon",
+          "target": "SOL-4-SAL-1"
+        }
+      }
+    },
+    {
+      "command": 7,
+      "target": "57F0F6C8",
+      "args": {
+        "resource_type": "carbon"
+      },
+      "request": {
+        "method": "POST",
+        "path": "/v1/devices/57F0F6C8",
+        "body": {
+          "command": "retarget",
+          "resource_type": "carbon"
+        }
+      }
+    },
+    {
+      "command": 8,
+      "target": "57F0F6C8",
+      "args": {},
+      "request": {
+        "method": "POST",
+        "path": "/v1/devices/57F0F6C8",
+        "body": {
+          "command": "deactivate"
+        }
+      }
+    },
+    {
+      "command": 9,
+      "target": "57F0F6C8",
+      "args": {
+        "destination": "SOL-BELT-1"
+      },
+      "request": {
+        "method": "POST",
+        "path": "/v1/devices/57F0F6C8",
+        "body": {
+          "command": "travel",
+          "destination": "SOL-BELT-1"
+        }
+      },
+      "preview": {
+        "method": "POST",
+        "path": "/v1/devices/57F0F6C8",
+        "body": {
+          "command": "travel",
+          "destination": "SOL-BELT-1",
+          "dry_run": true
+        }
+      }
+    },
+    {
+      "command": 10,
+      "target": "57F0F6C8",
+      "args": {},
+      "request": {
+        "method": "POST",
+        "path": "/v1/devices/57F0F6C8",
+        "body": {
+          "command": "scan"
+        }
+      }
+    },
+    {
+      "command": 11,
+      "target": "57F0F6C8",
+      "args": {
+        "resources": "250 conductive, 100 silicates"
+      },
+      "request": {
+        "method": "POST",
+        "path": "/v1/devices/57F0F6C8",
+        "body": {
+          "command": "collect_resources",
+          "resources": {
+            "conductive": 250,
+            "silicates": 100
+          }
+        }
+      }
+    },
+    {
+      "command": 12,
+      "target": "57F0F6C8",
+      "args": {
+        "resources": "250 conductive, 100 silicates"
+      },
+      "request": {
+        "method": "POST",
+        "path": "/v1/devices/57F0F6C8",
+        "body": {
+          "command": "deposit_resources",
+          "resources": {
+            "conductive": 250,
+            "silicates": 100
+          }
+        }
+      }
+    },
+    {
+      "command": 13,
+      "target": "57F0F6C8",
+      "args": {
+        "target": "A1B2C3D4"
+      },
+      "request": {
+        "method": "POST",
+        "path": "/v1/devices/57F0F6C8",
+        "body": {
+          "command": "repair",
+          "target": "A1B2C3D4"
+        }
+      }
+    },
+    {
+      "command": 14,
+      "target": "57F0F6C8",
+      "args": {
+        "devices": "a1b2c3d4, E5F60718"
+      },
+      "request": {
+        "method": "POST",
+        "path": "/v1/devices/57F0F6C8",
+        "body": {
+          "command": "adopt",
+          "devices": [
+            "A1B2C3D4",
+            "E5F60718"
+          ]
+        }
+      }
+    },
+    {
+      "command": 15,
+      "target": "57F0F6C8",
+      "args": {
+        "devices": "a1b2c3d4, E5F60718"
+      },
+      "request": {
+        "method": "POST",
+        "path": "/v1/devices/57F0F6C8",
+        "body": {
+          "command": "release",
+          "devices": [
+            "A1B2C3D4",
+            "E5F60718"
+          ]
+        }
+      }
+    },
+    {
+      "command": 16,
+      "target": "57F0F6C8",
+      "args": {},
+      "request": {
+        "method": "POST",
+        "path": "/v1/devices/57F0F6C8",
+        "body": {
+          "command": "launch"
+        }
+      }
+    },
+    {
+      "command": 17,
+      "target": "57F0F6C8",
+      "args": {},
+      "request": {
+        "method": "POST",
+        "path": "/v1/devices/57F0F6C8",
+        "body": {
+          "command": "withdraw"
+        }
+      }
+    },
+    {
+      "command": 18,
+      "target": "57F0F6C8",
+      "args": {},
+      "request": {
+        "method": "POST",
+        "path": "/v1/devices/57F0F6C8",
+        "body": {
+          "command": "assemble"
+        }
+      }
+    },
+    {
+      "command": 19,
+      "target": "57F0F6C8",
+      "args": {},
+      "request": {
+        "method": "POST",
+        "path": "/v1/devices/57F0F6C8",
+        "body": {
+          "command": "activate"
+        }
+      }
+    },
+    {
+      "command": 20,
+      "target": "57F0F6C8",
+      "args": {},
+      "request": {
+        "method": "POST",
+        "path": "/v1/devices/57F0F6C8",
+        "body": {
+          "command": "clear_directive"
+        }
+      }
+    },
+    {
+      "command": 21,
+      "target": "57F0F6C8",
+      "args": {
+        "collect": "SOL-BELT-1",
+        "deliver": "SOL-BELT-1",
+        "requirement": "250 conductive, 100 silicates"
+      },
+      "request": {
+        "method": "POST",
+        "path": "/v1/devices/57F0F6C8",
+        "body": {
+          "command": "set_directive",
+          "configuration": {
+            "requirement": {
+              "conductive": 250,
+              "silicates": 100
+            },
+            "route": {
+              "collect": "SOL-BELT-1",
+              "deliver": "SOL-BELT-1"
+            }
+          },
+          "directive": "delivery"
+        }
+      }
+    },
+    {
+      "command": 22,
+      "target": "57F0F6C8",
+      "args": {
+        "collect": "SOL-BELT-1",
+        "deliver": "SOL-BELT-1",
+        "priority": "carbon, rares"
+      },
+      "request": {
+        "method": "POST",
+        "path": "/v1/devices/57F0F6C8",
+        "body": {
+          "command": "set_directive",
+          "configuration": {
+            "collect": "SOL-BELT-1",
+            "deliver": "SOL-BELT-1",
+            "priority": [
+              "carbon",
+              "rares"
+            ]
+          },
+          "directive": "shuttle"
+        }
+      }
+    },
+    {
+      "command": 23,
+      "target": "57F0F6C8",
+      "args": {
+        "collect": "SOL-BELT-1",
+        "deliver": "SOL-BELT-1",
+        "priority": "carbon, rares"
+      },
+      "request": {
+        "method": "POST",
+        "path": "/v1/devices/57F0F6C8",
+        "body": {
+          "command": "set_directive",
+          "configuration": {
+            "collect": "SOL-BELT-1",
+            "deliver": "SOL-BELT-1",
+            "priority": [
+              "carbon",
+              "rares"
+            ]
+          },
+          "directive": "ferry"
+        }
+      }
+    },
+    {
+      "command": 24,
+      "target": "57F0F6C8",
+      "args": {
+        "deliver": "SOL-BELT-1",
+        "priority": "carbon, rares"
+      },
+      "request": {
+        "method": "POST",
+        "path": "/v1/devices/57F0F6C8",
+        "body": {
+          "command": "set_directive",
+          "configuration": {
+            "deliver": "SOL-BELT-1",
+            "priority": [
+              "carbon",
+              "rares"
+            ]
+          },
+          "directive": "consolidate"
+        }
+      }
+    },
+    {
+      "command": 25,
+      "target": "57F0F6C8",
+      "args": {
+        "amounts": "250 conductive, 100 silicates"
+      },
+      "request": {
+        "method": "POST",
+        "path": "/v1/devices/57F0F6C8",
+        "body": {
+          "command": "set_directive",
+          "configuration": {
+            "conductive": 250,
+            "silicates": 100
+          },
+          "directive": "gather_resources"
+        }
+      }
+    },
+    {
+      "command": 26,
+      "target": "57F0F6C8",
+      "args": {},
+      "request": {
+        "method": "POST",
+        "path": "/v1/devices/57F0F6C8",
+        "body": {
+          "command": "set_directive",
+          "directive": "gather_evenly"
+        }
+      }
+    },
+    {
+      "command": 27,
+      "target": "57F0F6C8",
+      "args": {
+        "ratios": "0.5 structural, 0.25 conductive"
+      },
+      "request": {
+        "method": "POST",
+        "path": "/v1/devices/57F0F6C8",
+        "body": {
+          "command": "set_directive",
+          "configuration": {
+            "conductive": 0.25,
+            "structural": 0.5
+          },
+          "directive": "maintain_ratios"
+        }
+      }
+    },
+    {
+      "command": 28,
+      "target": "57F0F6C8",
+      "args": {},
+      "request": {
+        "method": "POST",
+        "path": "/v1/devices/57F0F6C8",
+        "body": {
+          "command": "set_directive",
+          "directive": "deplete_smallest"
+        }
+      }
+    },
+    {
+      "command": 29,
+      "target": "57F0F6C8",
+      "args": {
+        "location": "SOL-BELT-1",
+        "recall": "yes"
+      },
+      "request": {
+        "method": "POST",
+        "path": "/v1/devices/57F0F6C8",
+        "body": {
+          "command": "set_directive",
+          "configuration": {
+            "location": "SOL-BELT-1",
+            "recall": true
+          },
+          "directive": "gather_salvage"
+        }
+      }
+    },
+    {
+      "command": 30,
+      "target": "57F0F6C8",
+      "args": {
+        "moons": "all",
+        "planets": "all",
+        "recall": "yes"
+      },
+      "request": {
+        "method": "POST",
+        "path": "/v1/devices/57F0F6C8",
+        "body": {
+          "command": "set_directive",
+          "configuration": {
+            "moons": "all",
+            "planets": "all",
+            "recall": true
+          },
+          "directive": "survey_system"
+        }
+      }
+    },
+    {
+      "command": 31,
+      "target": "57F0F6C8",
+      "args": {},
+      "request": {
+        "method": "POST",
+        "path": "/v1/devices/57F0F6C8",
+        "body": {
+          "command": "set_directive",
+          "directive": "belt_search"
+        }
+      }
+    },
+    {
+      "command": 32,
+      "target": "57F0F6C8",
+      "args": {},
+      "request": {
+        "method": "POST",
+        "path": "/v1/devices/57F0F6C8",
+        "body": {
+          "command": "set_directive",
+          "directive": "patrol"
+        }
+      }
+    },
+    {
+      "command": 33,
+      "target": "SOL-2/SOL-2-EVT-001",
+      "args": {},
+      "request": {
+        "method": "POST",
+        "path": "/v1/locations/SOL-2/events/SOL-2-EVT-001",
+        "body": {}
+      }
+    },
+    {
+      "command": 34,
+      "target": "57F0F6C8",
+      "args": {},
+      "request": {
+        "method": "POST",
+        "path": "/v1/devices/57F0F6C8",
+        "body": {
+          "command": "search"
+        }
+      }
+    }
+  ],
+  "resources": [
+    "structural",
+    "conductive",
+    "silicates",
+    "carbon",
+    "volatiles",
+    "rares"
+  ]
+}
