@@ -120,4 +120,11 @@ class RulesTest {
         )
         assertTrue("nothing on the first refresh: the cache is fresh then", staleKeys(null, events).isEmpty())
     }
+
+    @Test
+    fun shortfallIsWhatTheStockLacks() {
+        assertEquals(mapOf("structural" to 20), shortfall(mapOf("carbon" to 25, "structural" to 100), mapOf("carbon" to 30, "structural" to 80)))
+        assertTrue(shortfall(mapOf("carbon" to 25), mapOf("carbon" to 25)).isEmpty())
+        assertEquals(setOf("blueprints"), staleKeys(emptySet(), listOf(Event("9", "blueprint.unlocked"))))
+    }
 }

@@ -4,6 +4,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -40,7 +41,7 @@ import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
-enum class Station(val label: String) { BRIDGE("BRIDGE"), FLEET("FLEET"), STARMAP("STARMAP"), COMMS("COMMS") }
+enum class Station(val label: String) { BRIDGE("BRIDGE"), FLEET("FLEET"), STARMAP("STARMAP"), COMMS("COMMS"), BLUEPRINTS("BLUEPRINTS") }
 
 /** The clock the screens animate by: ticks every second while shown. */
 @Composable
@@ -84,13 +85,14 @@ fun AppRoot(state: UiState, vm: MainViewModel, now: Instant = rememberNow()) {
                         vm.openCommands(travelMenu(vm.catalogue, state.snapshot, star, dist))
                     }
                     Station.COMMS -> CommsScreen(state.snapshot)
+                    Station.BLUEPRINTS -> BlueprintsScreen(state.snapshot) { rep, type -> vm.openCommands(printMenu(vm.catalogue, state.snapshot, rep, type)) }
                 }
             }
         }
         state.device?.let { view ->
             val owner = state.snapshot.replicants.firstOrNull { r -> r.devices.any { it.code == view.code } }
             owner?.devices?.first { it.code == view.code }?.let { d ->
-                DevicePopup(view, d, "${owner.name} · ${owner.star.ifEmpty { owner.from }}", vm.catalogue, now, vm) {
+                DevicePopup(view, d, "${owner.name} · ${owner.star.ifEmpty { owner.from }}", vm.catalogue, now, vm, state.snapshot.blueprints.firstOrNull { it.deviceType == d.type }) {
                     vm.closeDevice()
                     vm.openCommands(deviceMenu(vm.catalogue, state.snapshot, d.code))
                 }
@@ -150,7 +152,7 @@ private fun TitleBar(state: UiState, now: Instant) {
 
 @Composable
 private fun StationBar(current: Station, onPick: (Station) -> Unit) {
-    Row(Modifier.fillMaxWidth().background(Pal.Panel).padding(vertical = 6.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
+    Row(Modifier.fillMaxWidth().background(Pal.Panel).horizontalScroll(androidx.compose.foundation.rememberScrollState()).padding(vertical = 6.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
         Station.entries.forEachIndexed { i, s ->
             val on = s == current
             Text(

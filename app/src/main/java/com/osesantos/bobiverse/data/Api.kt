@@ -24,6 +24,7 @@ object Ttl {
     const val STARS = 10 * 60_000L
     const val SYSTEM = 10 * 60_000L
     const val LOGS = 15_000L
+    const val BLUEPRINTS = 30 * 60_000L
 }
 
 /** One read: the data (possibly stale) and the error that stopped a fresh read, if any. */

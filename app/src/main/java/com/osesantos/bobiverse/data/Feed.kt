@@ -65,6 +65,9 @@ class Feed(
             }
         }
 
+        val bp = api.get("blueprints", "/v1/blueprints", ttlMs = Ttl.BLUEPRINTS).also { f -> f.error?.let(errors::add) }
+        val blueprints = bp.data?.let { blueprintsFrom(it.obj()) } ?: snapshot.blueprints
+
         val failedHard = withDigests.isEmpty() && errors.isNotEmpty()
         snapshot = Snapshot(
             account = me.str("name").ifEmpty { snapshot.account },
@@ -73,6 +76,7 @@ class Feed(
             localInventory = local,
             events = if (failedHard) snapshot.events else events,
             stars = starList,
+            blueprints = blueprints,
             sync = Sync(
                 connected = errors.isEmpty(),
                 lastError = errors.firstOrNull().orEmpty(),
@@ -178,6 +182,17 @@ fun eventFrom(e: JsonObject, zone: ZoneId = ZoneId.systemDefault()): Event {
     )
 }
 
+/** Blueprints sorted by device type. */
+fun blueprintsFrom(r: JsonObject): List<Blueprint> = r.objs("blueprints").map { b ->
+    Blueprint(
+        deviceType = b.str("device_type"), short = b.str("short_description"), description = b.str("description"),
+        features = b.strings("features").orEmpty(), directives = b.strings("directives").orEmpty(),
+        printSeconds = b.num("print_time")?.toLong() ?: 0,
+        cost = b.o("resources").mapNotNull { (k, v) -> (v as? kotlinx.serialization.json.JsonPrimitive)?.content?.toDoubleOrNull()?.toInt()?.let { k to it } }.toMap(),
+        cargo = b.num("cargo_capacity")?.toInt() ?: 0, stow = b.num("stow_capacity")?.toInt() ?: 0, attach = b.num("attach_capacity")?.toInt() ?: 0,
+    )
+}.sortedBy { it.deviceType }
+
 /** A device log entry as an event: its message is the summary and heads the detail. */
 fun logEvent(e: JsonObject): Event {
     val p = e.o("payload")
@@ -212,6 +227,7 @@ fun staleKeys(seen: Set<String>?, events: List<Event>): Set<String> {
             e.name in SYSTEM_EVENTS -> places + listOfNotNull(e.star.takeIf { it.isNotEmpty() }?.let { "systems/$it" })
             e.name in PLACE_EVENTS -> places
             e.name == "experience.gained" && payload["source"] == "scan" && e.star.isNotEmpty() -> listOf("systems/${e.star}")
+            e.name == "blueprint.unlocked" -> listOf("blueprints")
             else -> emptyList()
         }
     }.toSet()

@@ -78,6 +78,10 @@ class FeedTest {
         val sol = s.stars.first { it.designation == "SOL" }
         val porrama = s.stars.first { it.designation == "PORRAMA" }
         assertTrue(sol.visited && near(sol.x, 0.05) && near(porrama.x, 0.95) && near(sol.y, 0.95))
+        assertEquals("blueprints map and sort by name", listOf("mining_drone", "survey_drone"), s.blueprints.map { it.deviceType })
+        assertEquals(600L, s.blueprints[0].printSeconds)
+        assertEquals(100, s.blueprints[0].cost["structural"])
+        assertEquals("Mines a belt.", s.blueprints[0].short)
     }
 
     @Test

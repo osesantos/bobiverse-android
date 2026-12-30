@@ -92,6 +92,24 @@ data class Star(
     val visited: Boolean = false,
 )
 
+/** What a device type costs and can do, from /v1/blueprints. */
+data class Blueprint(
+    val deviceType: String,
+    val short: String = "",
+    val description: String = "",
+    val features: List<String> = emptyList(),
+    val directives: List<String> = emptyList(),
+    val printSeconds: Long = 0,
+    val cost: Map<String, Int> = emptyMap(),
+    val cargo: Int = 0,
+    val stow: Int = 0,
+    val attach: Int = 0,
+)
+
+/** What [inv] lacks to pay [cost], by resource; empty means printable. */
+fun shortfall(cost: Map<String, Int>, inv: Map<String, Int>): Map<String, Int> =
+    cost.mapNotNull { (r, need) -> (need - (inv[r] ?: 0)).takeIf { it > 0 }?.let { r to it } }.toMap()
+
 data class Sync(
     val connected: Boolean = false,
     val lastError: String = "",
@@ -107,5 +125,6 @@ data class Snapshot(
     val localInventory: Map<String, Map<String, Int>> = emptyMap(),
     val events: List<Event> = emptyList(),
     val stars: List<Star> = emptyList(),
+    val blueprints: List<Blueprint> = emptyList(),
     val sync: Sync = Sync(),
 )

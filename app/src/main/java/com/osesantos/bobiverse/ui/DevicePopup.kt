@@ -27,6 +27,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.osesantos.bobiverse.data.Blueprint
 import com.osesantos.bobiverse.data.Catalogue
 import com.osesantos.bobiverse.data.Device
 import java.time.Instant
@@ -34,9 +35,9 @@ import java.time.Instant
 /** bobctl's device popup: DETAILS and LOGS tabs, with ACTIONS opening the device's commands. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun DevicePopup(view: DeviceView, d: Device, owner: String, catalogue: Catalogue, now: Instant, vm: MainViewModel, onActions: () -> Unit) {
+fun DevicePopup(view: DeviceView, d: Device, owner: String, catalogue: Catalogue, now: Instant, vm: MainViewModel, blueprint: Blueprint?, onActions: () -> Unit) {
     ModalBottomSheet(onDismissRequest = vm::closeDevice, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = Pal.Bg) {
-        DeviceBody(view, d, owner, catalogue, now, { vm.deviceTab(it) }, { vm.deviceTab(true, refresh = true) }, onActions)
+        DeviceBody(view, d, owner, catalogue, now, { vm.deviceTab(it) }, { vm.deviceTab(true, refresh = true) }, onActions, blueprint)
     }
 }
 
@@ -51,6 +52,7 @@ fun DeviceBody(
     onTab: (Boolean) -> Unit,
     onRefreshLogs: () -> Unit,
     onActions: () -> Unit,
+    blueprint: Blueprint? = null,
 ) = Column(Modifier.fillMaxWidth().heightIn(max = 680.dp).verticalScroll(rememberScrollState()).padding(16.dp).testTag("device-popup")) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text("${d.activity.glyph} ", style = Mono.copy(color = activityColor(d.activity)))
@@ -64,7 +66,7 @@ fun DeviceBody(
         Spacer(Modifier.weight(1f))
         if (!d.host) HudButton("ACTIONS ›", "device-actions", onActions)
     }
-    if (!view.logsTab) Details(d, catalogue, now) else Logs(view, now, onRefreshLogs)
+    if (!view.logsTab) Details(d, catalogue, now, blueprint) else Logs(view, now, onRefreshLogs)
 }
 
 @Composable
@@ -75,7 +77,7 @@ private fun Tab(label: String, on: Boolean, tag: String, onClick: () -> Unit) = 
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun Details(d: Device, catalogue: Catalogue, now: Instant) {
+private fun Details(d: Device, catalogue: Catalogue, now: Instant, b: Blueprint?) {
     Fact("status", "${d.activity.glyph} ${d.status.ifEmpty { d.activity.word }}", activityColor(d.activity))
     Fact("location", d.location.ifEmpty { "—" }, Pal.Blue)
     Row(Modifier.padding(vertical = 2.dp)) {
@@ -97,7 +99,14 @@ private fun Details(d: Device, catalogue: Catalogue, now: Instant) {
         Text("bright ones are in ACTIONS", Modifier.padding(start = LabelW), style = Mono.copy(color = Pal.Muted, fontSize = Small))
     }
     Chips("tags", d.tags) { Pal.Primary }
-    if (d.description.isNotEmpty()) Text(d.description, Modifier.padding(top = 8.dp), style = Mono.copy(color = Pal.Muted))
+    // The blueprint's characteristics, which the device list does not carry (bobctl 295e283).
+    b?.let { bp ->
+        Chips("directives", bp.directives) { Pal.Fg }
+        if (bp.attach > 0) Fact("attach", "${bp.attach} devices")
+        if (bp.printSeconds > 0) Fact("print time", com.osesantos.bobiverse.data.duration(bp.printSeconds))
+    }
+    d.description.ifEmpty { b?.short.orEmpty() }.takeIf { it.isNotEmpty() }?.let { Text(it, Modifier.padding(top = 8.dp), style = Mono) }
+    b?.description?.takeIf { it.isNotEmpty() }?.let { Text(it, Modifier.padding(top = 8.dp).testTag("blueprint-description"), style = Mono.copy(color = Pal.Muted)) }
 }
 
 @Composable
