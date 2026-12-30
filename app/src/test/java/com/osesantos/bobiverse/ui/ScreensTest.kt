@@ -5,6 +5,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
 import com.osesantos.bobiverse.data.Activity
 import com.osesantos.bobiverse.data.Device
 import com.osesantos.bobiverse.data.Event
@@ -77,5 +78,15 @@ class ScreensTest {
         compose.onNodeWithTag("message-7").performClick()
         compose.onNodeWithTag("message-6").performClick()
         check(read == listOf(7L)) { "only the unread one is marked, got $read" }
+    }
+
+    @Test
+    fun bridgeHasTheBackgroundAlertsSwitch() {
+        val toggled = mutableListOf<Boolean>()
+        compose.setContent { BobTheme { BridgeScreen(UiState(hasToken = true, snapshot = snap), now, {}, notifications = true) { toggled += it } } }
+        compose.onNodeWithTag("bridge").performScrollToNode(androidx.compose.ui.test.hasTestTag("notifications-switch"))
+        compose.onNodeWithText("checks every 15 min while closed").assertExists()
+        compose.onNodeWithTag("notifications-switch").performClick()
+        check(toggled == listOf(false)) { "the switch should turn it off, got $toggled" }
     }
 }

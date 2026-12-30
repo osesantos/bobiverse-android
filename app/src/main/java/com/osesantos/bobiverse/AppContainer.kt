@@ -27,4 +27,5 @@ class AppContainer(context: Context) {
     val feed by lazy { Feed(api, StarMemory(File(app.filesDir, "stars.json")), comms = CommsLog(File(app.filesDir, "comms.jsonl"))) }
     val catalogue by lazy { Catalogue.parse(app.assets.open("commands.json").bufferedReader().use { it.readText() }) }
     val actions by lazy { actionBudget(System::currentTimeMillis) }
+    val notified by lazy { com.osesantos.bobiverse.data.NotifiedStore(File(app.filesDir, "notified.txt")) }
 }

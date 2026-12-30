@@ -65,7 +65,7 @@ fun Actions(tag: String, onClick: () -> Unit) =
 fun ago(now: Instant, t: Instant?): String = t?.let { duration(Duration.between(it, now).seconds.coerceAtLeast(0)) }.orEmpty()
 
 @Composable
-fun BridgeScreen(state: UiState, now: Instant, onSignOut: () -> Unit) {
+fun BridgeScreen(state: UiState, now: Instant, onSignOut: () -> Unit, notifications: Boolean = false, onNotifications: (Boolean) -> Unit = {}) {
     val s = state.snapshot
     LazyColumn(Modifier.fillMaxSize().testTag("bridge")) {
         item {
@@ -96,6 +96,19 @@ fun BridgeScreen(state: UiState, now: Instant, onSignOut: () -> Unit) {
                 Fact("status", if (s.sync.connected) "✓ connected" else "✘ ${s.sync.lastError.ifEmpty { "offline" }}", if (s.sync.connected) Pal.Green else Pal.Red)
                 Fact("api calls", s.sync.apiCalls.toString())
                 Fact("cache hits", s.sync.cacheHits.toString())
+                Row(Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("background alerts", style = Mono)
+                        Text(
+                            if (notifications) "checks every 15 min while closed" else "off · nothing runs while closed",
+                            style = Mono.copy(color = Pal.Muted, fontSize = Small),
+                        )
+                    }
+                    androidx.compose.material3.Switch(
+                        notifications, onNotifications, Modifier.testTag("notifications-switch"),
+                        colors = androidx.compose.material3.SwitchDefaults.colors(checkedTrackColor = Pal.Primary, checkedThumbColor = Pal.Bg),
+                    )
+                }
                 Text("sign out", Modifier.padding(top = 8.dp).clickable(onClick = onSignOut), style = Mono.copy(color = Pal.Muted))
             }
         }

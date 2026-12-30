@@ -53,13 +53,23 @@ fun rememberNow(): Instant = produceState(Instant.now()) {
 }.value
 
 @Composable
-fun AppRoot(state: UiState, vm: MainViewModel, now: Instant = rememberNow()) {
+fun AppRoot(
+    state: UiState,
+    vm: MainViewModel,
+    now: Instant = rememberNow(),
+    notifications: Boolean = false,
+    onNotifications: (Boolean) -> Unit = {},
+) {
     Box(Modifier.fillMaxSize().background(Pal.Bg).safeDrawingPadding()) {
         if (!state.hasToken) {
             TokenScreen(state, vm::saveToken)
             return@Box
         }
         var station by rememberSaveable { mutableStateOf(Station.BRIDGE) }
+        androidx.compose.runtime.LaunchedEffect(state.goTo) {
+            Station.entries.firstOrNull { it.name == state.goTo }?.let { station = it }
+            if (state.goTo.isNotEmpty()) vm.wentTo()
+        }
         Column(Modifier.fillMaxSize()) {
             TitleBar(state, now)
             StationBar(station) {
@@ -74,7 +84,7 @@ fun AppRoot(state: UiState, vm: MainViewModel, now: Instant = rememberNow()) {
                         vm.openCommands(travelMenu(vm.catalogue, state.snapshot, body, scanStar = if (unscanned) sys.star else ""))
                     }
                 } else when (station) {
-                    Station.BRIDGE -> BridgeScreen(state, now, vm::signOut)
+                    Station.BRIDGE -> BridgeScreen(state, now, vm::signOut, notifications, onNotifications)
                     Station.FLEET -> FleetScreen(
                         state.snapshot, now,
                         onReplicant = { vm.openCommands(replicantMenu(vm.catalogue, state.snapshot, it)) },

@@ -69,6 +69,8 @@ data class UiState(
     val missions: Pair<String, List<com.osesantos.bobiverse.data.Mission>?>? = null,
     /** A one-line note after a send, such as "stow sent to mining drone A1B2C3D4". */
     val flash: String = "",
+    /** A station asked for from outside, such as a tapped notification; AppRoot opens it once. */
+    val goTo: String = "",
 )
 
 class MainViewModel(
@@ -77,6 +79,8 @@ class MainViewModel(
     private val tokens: TokenStore,
     val catalogue: Catalogue,
     private val actions: Budget,
+    /** Events shown in the app are recorded, so the background check never notifies them again. */
+    private val notified: com.osesantos.bobiverse.data.NotifiedStore? = null,
 ) : ViewModel() {
     private val _state = MutableStateFlow(UiState(hasToken = tokens.get() != null))
     val state: StateFlow<UiState> = _state.asStateFlow()
@@ -99,6 +103,7 @@ class MainViewModel(
         val s = feed.refresh()
         val fresh = newAlerts(seen, s)
         seen = s.events.map { it.id }.toSet()
+        runCatching { notified?.add(seen.orEmpty()) }
         _state.update { it.copy(snapshot = s, alerts = com.osesantos.bobiverse.data.recentAlerts(s, java.time.Instant.now()), banner = fresh.firstOrNull() ?: it.banner) }
         _state.value.system?.let { sys ->
             val mine = setOf("systems/${sys.star}") + sys.system?.bodies.orEmpty().map { "locations/${it.designation}" }
@@ -324,6 +329,10 @@ class MainViewModel(
     }
 
     fun clearFlash() = _state.update { it.copy(flash = "") }
+
+    fun goTo(station: String) = _state.update { it.copy(goTo = station, system = null) }
+
+    fun wentTo() = _state.update { it.copy(goTo = "") }
 
     private suspend fun choicesFor(e: CmdEntry): Map<String, List<Choice>> {
         val s = _state.value.snapshot
