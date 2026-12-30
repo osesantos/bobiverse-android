@@ -75,6 +75,18 @@ fun BridgeScreen(state: UiState, now: Instant, onSignOut: () -> Unit, notificati
             }
         }
         item {
+            val h = s.home
+            HudPanel("COMMANDER · ${s.account.uppercase()}") {
+                Fact("experience", "${h.xp} XP", Pal.Primary)
+                Fact("inbox", if (s.sync.unread > 0) "✉ ${s.sync.unread} unread" else "✓ all read", if (s.sync.unread > 0) Pal.Purple else Pal.Green)
+                if (h.cooperation.isNotEmpty()) Fact("cooperation", h.cooperation)
+                Fact("muted", h.muted.joinToString(", ").ifEmpty { "nothing" })
+                Fact("email", if (h.email) "on · " + h.subscribed.joinToString(", ").ifEmpty { "no categories" } else "off")
+                if (h.digestInterval > 0) Fact("AMI digests", "every ${h.digestInterval} ticks")
+                Text("settings are edited in bobctl for now", Modifier.padding(top = 4.dp), style = Mono.copy(color = Pal.Muted, fontSize = Small))
+            }
+        }
+        item {
             HudPanel("ALERTS") {
                 if (state.alerts.isEmpty()) Text("✓ all quiet", style = Mono.copy(color = Pal.Green))
                 state.alerts.take(12).forEach { a ->
@@ -133,6 +145,7 @@ private fun VesselCard(r: Replicant, s: Snapshot, now: Instant) = Column(Modifie
         Gauge(r.hull, 8)
     }
     Fact("devices", r.devices.size.toString())
+    s.home.replicantXp[r.code]?.let { Fact("experience", "$it XP") }
     s.localInventory[r.location]?.takeIf { it.isNotEmpty() }?.let { st ->
         Fact("stock here", resourceOrder(st.keys).joinToString(" · ") { "$it ${st[it]}" })
     }

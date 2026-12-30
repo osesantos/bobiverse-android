@@ -74,6 +74,7 @@ class Feed(
         val failedHard = withDigests.isEmpty() && errors.isNotEmpty()
         snapshot = Snapshot(
             account = me.str("name").ifEmpty { snapshot.account },
+            home = if (me.isEmpty()) snapshot.home else accountFrom(me),
             replicants = if (failedHard) snapshot.replicants else withDigests,
             inventory = total,
             localInventory = local,
@@ -211,6 +212,16 @@ fun eventFrom(e: JsonObject, zone: ZoneId = ZoneId.systemDefault()): Event {
         messageId = raw.num("message_id")?.toLong()?.takeIf { it > 0 } ?: 0, createdAt = parseTime(e.str("created_at")), mission = m,
     )
 }
+
+fun accountFrom(me: JsonObject) = Account(
+    xp = me.num("experience_points_total")?.toInt() ?: 0,
+    replicantXp = me.objs("replicants").associate { it.str("replicant_code") to (it.num("experience_points")?.toInt() ?: 0) },
+    cooperation = me.str("replicant_cooperation"),
+    muted = me.o("events").strings("muted").orEmpty(),
+    subscribed = me.o("messages").strings("subscribed").orEmpty(),
+    email = me.o("messages").bool("email"),
+    digestInterval = me.o("events").num("ami_digest_interval")?.toInt() ?: 0,
+)
 
 /** Blueprints sorted by device type. */
 fun blueprintsFrom(r: JsonObject): List<Blueprint> = r.objs("blueprints").map { b ->

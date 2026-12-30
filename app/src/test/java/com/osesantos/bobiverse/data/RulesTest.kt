@@ -127,4 +127,17 @@ class RulesTest {
         assertTrue(shortfall(mapOf("carbon" to 25), mapOf("carbon" to 25)).isEmpty())
         assertEquals(setOf("blueprints"), staleKeys(emptySet(), listOf(Event("9", "blueprint.unlocked"))))
     }
+
+    @Test
+    fun theAccountReadsAsTheOpenApiSchemaSaysIt() {
+        val a = accountFrom(obj("""{"name":"Tom","experience_points_total":4200,"replicant_cooperation":"individual",
+            "events":{"ami_digest_interval":5,"muted":["experience.*"]},"messages":{"email":true,"subscribed":["alert","progression"]},
+            "replicants":[{"replicant_code":"46B758F7","experience_points":4200}]}"""))
+        assertEquals(4200, a.xp)
+        assertEquals(4200, a.replicantXp["46B758F7"])
+        assertEquals(listOf("experience.*"), a.muted)
+        assertEquals(listOf("alert", "progression"), a.subscribed)
+        assertEquals(5, a.digestInterval)
+        assertEquals("individual", a.cooperation)
+    }
 }

@@ -133,8 +133,20 @@ data class Message(
     val createdAt: Instant? = null,
 )
 
+/** The account as /v1/accounts/me reports it: XP, and the settings shown on BRIDGE (read-only for now). */
+data class Account(
+    val xp: Int = 0,
+    val replicantXp: Map<String, Int> = emptyMap(),
+    val cooperation: String = "",
+    val muted: List<String> = emptyList(),
+    val subscribed: List<String> = emptyList(),
+    val email: Boolean = false,
+    val digestInterval: Int = 0,
+)
+
 data class Snapshot(
     val account: String = "",
+    val home: Account = Account(),
     val replicants: List<Replicant> = emptyList(),
     val inventory: Map<String, Int> = emptyMap(),
     val localInventory: Map<String, Map<String, Int>> = emptyMap(),

@@ -31,17 +31,26 @@ through their own budget (50 a minute, bursts of 3); a 429 pauses them until Ret
 
 AMI controllers, missions and transport, and printing come in later milestones.
 
-## Alerts
+## Alerts and notifications
 
-While the app is open, these raise a banner and land in BRIDGE's alert list: impact warnings, device trouble
-(hub destroyed, devices halted, teleport failed, any hull below 35%), missions found or completed, your vessel
-arriving, sites depleted, new messages. Opening the app never replays old events.
+- **While the app is open:** alerting events raise a banner; BRIDGE lists the alerts of the **last 6 hours**, repeats
+  merged ("arrived at HELKLEUS-BELT-1 ×3"), plus any hull below 35%.
+- **While it is closed:** every 15 minutes (Android may stretch this under Doze) a background check reads your
+  account and events and raises an Android notification for each new alert, at most 5 at a time plus a summary.
+  Tapping one opens the right station. Nothing is ever notified twice, and installing never replays old events.
+- **Off switch:** BRIDGE → LINK → *background alerts*. Off cancels the check, so the app makes no requests while closed.
+- Alerting events: impact warnings, device trouble (hub destroyed, devices halted, teleport failed), missions found
+  or completed, your vessel arriving, sites depleted, new messages.
 
-There is no background work: when the app is not visible it makes no requests at all.
+## Inbox
+
+COMMS → INBOX lists your messages newest first; the unread count (from the API's `X-Replicant-Space-Unread-Count`
+header, so it costs nothing) shows on the tab and as ✉ in the title bar. Opening an unread message marks it read.
 
 ## Safety
 
 - **Commands only on purpose**: every send passes a review screen; see Commands.
+- **Background work only for alerts**, behind the off switch.
 - **Your API key** is encrypted with an AES key held by the Android Keystore; only the ciphertext is stored,
   and it is excluded from backups and device transfers. It is never logged.
 - **Rate limits.** Every read shares one budget: 100 a minute (the API allows 120), bursts of 10. A 429 pauses
