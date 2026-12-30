@@ -330,7 +330,7 @@
     {
       "name": "activate",
       "title": "activate",
-      "summary": "Resume a paused directive",
+      "summary": "Switch the device on (a relay at an L4/L5 point), or resume a paused directive",
       "scope": "device",
       "tier": "safe",
       "invalidates": [
@@ -1461,6 +1461,32 @@
       ]
     },
     {
+      "name": "link_slingshot",
+      "title": "link_slingshot",
+      "summary": "Bond this slingshot to an empty matrix at the same location; teleport to it from anywhere after",
+      "scope": "device",
+      "tier": "safe",
+      "types": [
+        "ftl_slingshot"
+      ],
+      "method": "PATCH",
+      "path": "/v1/devices/{code}",
+      "invalidates": [
+        "devices",
+        "events",
+        "replicants/{replicant}"
+      ],
+      "args": [
+        {
+          "name": "matrix",
+          "kind": "device_code",
+          "required": true,
+          "hint": "empty matrix here",
+          "key": "configuration.linked_device"
+        }
+      ]
+    },
+    {
       "name": "resolve",
       "title": "resolve",
       "summary": "Hand over the requirements and complete the event",
@@ -2577,6 +2603,22 @@
     },
     {
       "command": 69,
+      "target": "57F0F6C8",
+      "args": {
+        "matrix": "A1B2C3D4"
+      },
+      "request": {
+        "method": "PATCH",
+        "path": "/v1/devices/57F0F6C8",
+        "body": {
+          "configuration": {
+            "linked_device": "A1B2C3D4"
+          }
+        }
+      }
+    },
+    {
+      "command": 70,
       "target": "SOL-2/SOL-2-EVT-001",
       "args": {},
       "request": {
@@ -2586,7 +2628,7 @@
       }
     },
     {
-      "command": 70,
+      "command": 71,
       "target": "57F0F6C8",
       "args": {},
       "request": {

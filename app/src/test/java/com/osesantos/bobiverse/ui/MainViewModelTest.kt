@@ -267,4 +267,21 @@ class MainViewModelTest {
         assertTrue(places.takeLast(4).all { it.startsWith("$planet-L") || "-L" in it })
         assertTrue("$planet-L5" in places)
     }
+
+    @Test
+    fun teleportOffersSlingshotsHereAndMatricesElsewhere() = runBlocking {
+        val v = ready()
+        val snap = v.state.value.snapshot
+        val r = snap.replicants.first()
+        val here = r.location
+        val withKit = snap.copy(replicants = listOf(r.copy(devices = r.devices + listOf(
+            com.osesantos.bobiverse.data.Device("SL1", "ftl_slingshot", location = here, capacity = 0.05),
+            com.osesantos.bobiverse.data.Device("M1", "empty_replicant_matrix", location = "KENUEL-1"),
+            com.osesantos.bobiverse.data.Device("M2", "empty_replicant_matrix", location = here),
+        ))))
+        val e = CmdEntry(v.catalogue.find("replicant", "teleport"), r.code, r.name, r.code, location = here)
+        assertEquals(listOf("SL1" to "slingshot here · 5% ✘ needs 80%", "M1" to "empty matrix · KENUEL-1"), teleportTargets(withKit, e).map { it.value to it.label })
+        val t = e.copy(spec = v.catalogue.find("replicant", "transfer"))
+        assertEquals(listOf("M2"), teleportTargets(withKit, t).map { it.value })
+    }
 }

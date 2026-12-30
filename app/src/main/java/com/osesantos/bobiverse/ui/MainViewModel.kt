@@ -99,6 +99,22 @@ data class UiState(
     val goTo: String = "",
 )
 
+/**
+ * Where a matrix can go (docs: cloning, FTL slingshots): transfer to an empty matrix at this location; teleport to an
+ * empty matrix in another system (over the relay network) or through a slingshot here, which needs 80% capacity.
+ */
+fun teleportTargets(s: com.osesantos.bobiverse.data.Snapshot, e: CmdEntry): List<Choice> {
+    val all = s.replicants.flatMap { it.devices }
+    val here = s.replicants.firstOrNull { it.code == e.target }?.location ?: e.location
+    val matrices = all.filter { it.type == "empty_replicant_matrix" && (it.location == here) == (e.spec.name == "transfer") }
+        .map { Choice(it.code, "empty matrix · ${it.location}") }
+    val slings = if (e.spec.name == "teleport") all.filter { it.type == "ftl_slingshot" && it.location == here }.map {
+        val cap = it.capacity?.let { c -> (c * 100).toInt() }
+        Choice(it.code, "slingshot here" + (cap?.let { c -> " · $c%" + if (c < 80) " ✘ needs 80%" else "" } ?: ""))
+    } else emptyList()
+    return slings + matrices
+}
+
 /** The other Lagrange points, offered after the bodies (L4 sits under each planet). */
 private val LAGRANGE = listOf("L5" to "stable, behind the planet", "L1" to "towards the star", "L2" to "behind the planet, in shade", "L3" to "opposite side of the orbit")
 
@@ -434,6 +450,9 @@ class MainViewModel(
                 a.kind == "device_list" -> s.replicants.flatMap { it.devices }.firstOrNull { it.code == e.target }?.let { ctl ->
                     fleetChoices(s, e.star, ctl, e.spec.name == "release").first.map { d -> Choice(d.code, d.type.replace('_', ' ') + " · " + d.activity.word + if (d.manager.isNotEmpty()) " · ↳ ${d.manager}" else "") }
                 }.orEmpty()
+                e.spec.name in setOf("teleport", "transfer") && a.name == "target" -> teleportTargets(s, e)
+                e.spec.name == "link_slingshot" -> s.replicants.flatMap { it.devices }.filter { it.type == "empty_replicant_matrix" && it.location == e.location }
+                    .map { Choice(it.code, "empty matrix · here") }
                 a.kind == "device_code" -> s.replicants.filter { it.star == e.star }.flatMap { it.devices }.filter { it.code != e.target }
                     // a carrier can only couple devices at its own location (docs: moving devices)
                     .filter { e.spec.name != "attach" || (it.location == e.location && !it.host) }
