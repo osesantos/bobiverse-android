@@ -1,5 +1,9 @@
 package com.osesantos.bobiverse.ui
 
+import androidx.compose.foundation.rememberScrollState
+
+import androidx.compose.foundation.horizontalScroll
+
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -242,20 +246,28 @@ fun CommsScreen(
     older: List<com.osesantos.bobiverse.data.Event> = emptyList(),
     onOlder: () -> Unit = {},
     onRead: (Long) -> Unit = {},
+    bobnet: BobnetState? = null,
+    onBobnet: (channel: String) -> Unit = {},
+    onSay: (channel: String, text: String) -> Unit = { _, _ -> },
 ) {
     var open by rememberSaveable { mutableStateOf("") }
-    var inboxTab by rememberSaveable { mutableStateOf(false) }
+    var tab by rememberSaveable { mutableStateOf("EVENTS") }
+    val inboxTab = tab == "INBOX"
     val now = rememberNow()
     Column(Modifier.fillMaxSize()) {
         Row {
-            HudButton(if (inboxTab) "EVENTS" else "▸ EVENTS", "comms-events") { inboxTab = false }
+            HudButton((if (tab == "EVENTS") "▸ " else "") + "EVENTS", "comms-events") { tab = "EVENTS" }
             val unread = s.sync.unread.takeIf { it > 0 }?.let { " ($it)" }.orEmpty()
             HudButton((if (inboxTab) "▸ " else "") + "INBOX$unread", "comms-inbox") {
-                inboxTab = true
+                tab = "INBOX"
                 if (inbox == null) onInbox(false)
             }
+            HudButton((if (tab == "BOBNET") "▸ " else "") + "BOBNET", "comms-bobnet") {
+                tab = "BOBNET"
+                onBobnet(bobnet?.channel.orEmpty())
+            }
         }
-        if (inboxTab) InboxList(inbox, now, onInbox, onRead, s.sync.unread, onUnreadOnly) else EventList(s.copy(events = s.events + older), now, open, { open = it }, onMission, onOlder)
+        if (tab == "BOBNET") BobnetChat(bobnet, now, onBobnet, onSay) else if (inboxTab) InboxList(inbox, now, onInbox, onRead, s.sync.unread, onUnreadOnly) else EventList(s.copy(events = s.events + older), now, open, { open = it }, onMission, onOlder)
     }
 }
 
@@ -337,4 +349,45 @@ fun categoryColor(c: String) = when (c) {
     "system", "diversion" -> Pal.Red
     "scan", "survey" -> Pal.Aqua
     else -> Pal.Primary
+}
+
+/** BobNet: channel chips, the relay's log newest at the bottom, and a line to say something on the open channel. */
+@Composable
+fun BobnetChat(b: BobnetState?, now: Instant, onChannel: (String) -> Unit, onSay: (String, String) -> Unit) = Column(Modifier.fillMaxSize().testTag("bobnet")) {
+    if (b == null) {
+        Text("◐ tuning in…", style = Mono.copy(color = Pal.Muted))
+        return@Column
+    }
+    if (b.relay.isEmpty()) {
+        Text(b.error, Modifier.padding(vertical = 6.dp), style = Mono.copy(color = Pal.Orange))
+        return@Column
+    }
+    Row(Modifier.horizontalScroll(rememberScrollState())) {
+        (listOf("") + b.channels).forEach { c -> HudButton((if (b.channel == c) "▸ " else "") + c.ifEmpty { "ALL" }, "channel-${c.ifEmpty { "all" }}") { onChannel(c) } }
+    }
+    if (b.error.isNotEmpty()) Text("✘ ${b.error}", style = Mono.copy(color = Pal.Red, fontSize = Small))
+    val shown = b.messages.orEmpty().filter { b.channel.isEmpty() || it.channel == b.channel }.reversed()
+    LazyColumn(Modifier.weight(1f), reverseLayout = false) {
+        if (b.messages == null) item { Text("◐ reading the relay's log…", style = Mono.copy(color = Pal.Muted)) }
+        else if (shown.isEmpty()) item { Text("quiet on ${b.channel.ifEmpty { "BobNet" }}", style = Mono.copy(color = Pal.Muted)) }
+        items(shown.size) { i ->
+            val m = shown[i]
+            Column(Modifier.padding(vertical = 3.dp)) {
+                Text("${m.from} · ${m.star}" + (if (b.channel.isEmpty()) " · ${m.channel}" else "") + " · ${ago(now, m.time)}", style = Mono.copy(color = Pal.Blue, fontSize = Small))
+                Text(m.text, style = Mono)
+            }
+        }
+    }
+    var text by rememberSaveable { mutableStateOf("") }
+    val channel = b.channel.ifEmpty { "#general" }
+    Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+        androidx.compose.material3.OutlinedTextField(text, { text = it }, Modifier.weight(1f).testTag("bobnet-text"), textStyle = Mono,
+            placeholder = { Text("say on $channel", style = Mono.copy(color = Pal.Muted)) })
+        HudButton("SEND ›", "bobnet-send") {
+            if (text.isNotBlank()) {
+                onSay(channel, text.trim())
+                text = ""
+            }
+        }
+    }
 }

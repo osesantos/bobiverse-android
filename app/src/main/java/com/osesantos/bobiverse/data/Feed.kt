@@ -177,6 +177,12 @@ class Feed(
 
     suspend fun profile(code: String) = api.get("replicants/$code", "/v1/replicants/$code", ttlMs = Ttl.REPLICANT).let { f -> f.data?.let { profileFrom(it.obj()) } to f.error }
 
+    /** The BobNet log a relay or hub keeps, newest first. */
+    suspend fun bobnet(relay: String) = api.get("bobnet/$relay", "/v1/devices/$relay/messages", mapOf("latest" to "true", "limit" to "50"), Ttl.EVENTS)
+        .let { f -> f.data?.let { chatFrom(it.obj()) } to f.error }
+
+    suspend fun channels(relay: String) = api.get("channels/$relay", "/v1/devices/$relay/channels", ttlMs = Ttl.DEVICES).let { f -> f.data?.let { channelsFrom(it.obj()) } to f.error }
+
     /** One device's full status, read when its popup opens. */
     suspend fun deviceDetail(code: String): Pair<DeviceDetail?, String?> {
         val f = api.get("device/$code", "/v1/devices/$code", ttlMs = Ttl.REPLICANT)

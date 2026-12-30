@@ -151,3 +151,12 @@ fun profileFrom(r: JsonObject) = Person(
     r.str("replicant_code"), r.str("name"), npc = r.bool("is_npc"),
     profile = listOf("pronouns", "description", "plan", "project").mapNotNull { k -> r.str(k).takeIf { it.isNotEmpty() }?.let { k to it } },
 )
+
+/** One BobNet line from a relay's rolling log (docs: concepts/bobnet), newest first. */
+data class Chat(val id: String, val channel: String, val from: String, val star: String, val text: String, val time: Instant?)
+
+fun chatFrom(r: JsonObject) = r.objs("messages").map {
+    Chat(scalar(it["id"]).orEmpty(), it.str("channel"), it.str("replicant_name"), it.str("current_star"), it.str("message"), parseTime(it.str("time")))
+}
+
+fun channelsFrom(r: JsonObject) = r.objs("channels").map { it.str("name") }.filter { it.isNotEmpty() }

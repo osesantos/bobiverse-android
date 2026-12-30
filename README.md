@@ -114,3 +114,7 @@ entry cost and time limit, and your replicant there) and `abandon_simulation` (y
 GALAXY → SIMS lists your runs and the scenario leaderboards (tap for the top ten), AWARDS ticks the achievements you
 have by category and shows your reputation, PEOPLE searches the replicant directory and opens public profiles. Your
 own profile is `edit_profile` in the vessel menu.
+
+BobNet (COMMS → BOBNET): reads the chat log off your first deployed relay or hub, newest at the bottom, filtered by
+channel (#general, #trade and any the relay has seen). SEND opens the `message` command filled in (safe: one confirm),
+sent through your replicant. Without an active relay it says so. The log re-reads with the live refresh.

@@ -296,4 +296,15 @@ class MainViewModelTest {
         v.refreshOnce()
         assertEquals("each follow-up refresh reads events past the cache", before + 2, paths.count { it == "/v1/events" })
     }
+
+    @Test
+    fun sayingOnBobNetGoesThroughTheMessageCommand() = runBlocking {
+        val v = ready()
+        v.say("#general", "hey bob")!!.join()
+        assertEquals("hey bob", v.cmd().args["text"])
+        v.toReview().join()
+        v.send().join()
+        assertEquals(1, posts.size)
+        assertTrue(posts.single().toString(), "/message" in posts.single().toString() && "hey bob" in posts.single().toString())
+    }
 }

@@ -38,6 +38,15 @@ data class SystemState(
     val refreshing: Boolean = false,
 )
 
+/** COMMS → BOBNET: the relay it reads through, the channel shown ("" for all), and the log. */
+data class BobnetState(
+    val relay: String = "",
+    val channel: String = "",
+    val messages: List<com.osesantos.bobiverse.data.Chat>? = null,
+    val channels: List<String> = listOf("#general", "#trade"),
+    val error: String = "",
+)
+
 /** TRADE: the open section (SHOPS, STATIONS, MEGA) and what it has read; a shop or station is open when set. */
 data class TradeState(
     val tab: String = "SHOPS",
@@ -102,6 +111,7 @@ data class UiState(
     /** The missions sheet: the body and its missions, null while they load. */
     val missions: Pair<String, List<com.osesantos.bobiverse.data.Mission>?>? = null,
     val trade: TradeState? = null,
+    val bobnet: BobnetState? = null,
     /** A one-line note after a send, such as "stow sent to mining drone A1B2C3D4". */
     val flash: String = "",
     /** A station asked for from outside, such as a tapped notification; AppRoot opens it once. */
@@ -169,6 +179,7 @@ class MainViewModel(
         seen = s.events.map { it.id }.toSet()
         runCatching { notified?.add(seen.orEmpty()) }
         _state.update { it.copy(snapshot = s, alerts = com.osesantos.bobiverse.data.recentAlerts(s, java.time.Instant.now()), banner = fresh.firstOrNull() ?: it.banner) }
+        _state.value.bobnet?.takeIf { it.relay.isNotEmpty() }?.let { openBobnet() }
         _state.value.system?.let { sys ->
             val mine = setOf("systems/${sys.star}") + sys.system?.bodies.orEmpty().map { "locations/${it.designation}" }
             if (feed.stale.any { it in mine }) reloadSystem(sys.star)
@@ -360,6 +371,29 @@ class MainViewModel(
         }
     }
 
+    /** Reads BobNet through your first deployed relay or hub; [channel] filters the log ("" for all). */
+    fun openBobnet(channel: String = _state.value.bobnet?.channel.orEmpty()) = viewModelScope.launch {
+        val relay = relayed(_state.value.snapshot).map { it.first }.firstOrNull { it.location.isNotEmpty() }
+        if (relay == null) {
+            _state.update { it.copy(bobnet = BobnetState(error = "BobNet needs an active FTL relay or system hub; FLEET shows what yours still needs")) }
+            return@launch
+        }
+        _state.update { it.copy(bobnet = (it.bobnet ?: BobnetState()).copy(relay = relay.code, channel = channel)) }
+        val (log, e) = feed.bobnet(relay.code)
+        val (chans, _) = feed.channels(relay.code)
+        _state.update { st ->
+            st.copy(bobnet = st.bobnet?.copy(messages = log ?: st.bobnet.messages, channels = (listOf("#general", "#trade") + chans.orEmpty()).distinct(), error = e.orEmpty()))
+        }
+    }
+
+    /** Opens the message command filled in, so it goes through the usual review, budget and send-once. */
+    fun say(channel: String, text: String): kotlinx.coroutines.Job? {
+        val r = _state.value.snapshot.replicants.firstOrNull() ?: return null
+        val e = CmdEntry(catalogue.find("replicant", "message"), r.code, "BobNet $channel", r.code, prefill = mapOf("channel" to channel, "text" to text))
+        openCommands(CmdState("Say on $channel", listOf(e)))
+        return pick(e)
+    }
+
     /** Opens or closes one scenario's top ten. */
     fun openSimTop(code: String?) = viewModelScope.launch {
         trade { it.copy(simTop = code?.let { c -> c to null }) }
@@ -466,6 +500,7 @@ class MainViewModel(
             if (c.entry.spec.name == "scan" && c.entry.star.isNotEmpty()) api.invalidate("systems/${c.entry.star}")
             _state.update { it.copy(flash = "${c.entry.spec.title} sent to ${c.entry.label}") }
             following = FOLLOW_REFRESHES
+            if (c.entry.spec.name == "message") _state.value.bobnet?.let { b -> api.invalidate("bobnet/${b.relay}"); openBobnet() }
             refreshOnce()
         }
     }

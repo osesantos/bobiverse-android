@@ -104,6 +104,7 @@ fun AppRoot(
                     Station.COMMS -> CommsScreen(
                         state.snapshot, state.inbox, { vm.loadInbox(it) }, { vm.loadInbox(unreadOnly = it) },
                         { vm.openCommands(missionMenu(vm.catalogue, state.snapshot, it)) }, state.older, { vm.loadOlder() }, { vm.markRead(it) },
+                        state.bobnet, { vm.openBobnet(it) }, { c, t -> vm.say(c, t) },
                     )
                     Station.BLUEPRINTS -> BlueprintsScreen(state.snapshot) { rep, type -> vm.openCommands(printMenu(vm.catalogue, state.snapshot, rep, type)) }
                     Station.GALAXY -> {

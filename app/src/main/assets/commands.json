@@ -1542,6 +1542,32 @@
       ]
     },
     {
+      "name": "message",
+      "title": "message",
+      "summary": "Say something on a BobNet channel (needs an active relay)",
+      "scope": "replicant",
+      "tier": "safe",
+      "invalidates": [
+        "devices",
+        "events",
+        "replicants/{replicant}"
+      ],
+      "args": [
+        {
+          "name": "channel",
+          "kind": "text",
+          "required": true,
+          "hint": "#general"
+        },
+        {
+          "name": "text",
+          "kind": "text",
+          "required": true,
+          "hint": "hey bob"
+        }
+      ]
+    },
+    {
       "name": "edit_profile",
       "title": "edit_profile",
       "summary": "Set your public profile: pronouns, description, plan, project",
@@ -2736,6 +2762,22 @@
       "command": 72,
       "target": "57F0F6C8",
       "args": {
+        "channel": "SOL-BELT-1",
+        "text": "SOL-BELT-1"
+      },
+      "request": {
+        "method": "POST",
+        "path": "/v1/replicants/57F0F6C8/message",
+        "body": {
+          "channel": "SOL-BELT-1",
+          "text": "SOL-BELT-1"
+        }
+      }
+    },
+    {
+      "command": 73,
+      "target": "57F0F6C8",
+      "args": {
         "description": "SOL-BELT-1",
         "plan": "SOL-BELT-1",
         "project": "SOL-BELT-1",
@@ -2753,7 +2795,7 @@
       }
     },
     {
-      "command": 73,
+      "command": 74,
       "target": "SOL-2/SOL-2-EVT-001",
       "args": {},
       "request": {
@@ -2763,7 +2805,7 @@
       }
     },
     {
-      "command": 74,
+      "command": 75,
       "target": "57F0F6C8",
       "args": {},
       "request": {
