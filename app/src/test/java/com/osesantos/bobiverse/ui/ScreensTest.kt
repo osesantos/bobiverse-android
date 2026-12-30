@@ -89,4 +89,16 @@ class ScreensTest {
         compose.onNodeWithTag("notifications-switch").performClick()
         check(toggled == listOf(false)) { "the switch should turn it off, got $toggled" }
     }
+
+    @Test
+    fun anUnreadMessageOlderThanThePageIsPointedTo() {
+        var unreadOnly: Boolean? = null
+        val inbox = InboxState(listOf(com.osesantos.bobiverse.data.Message(6, "old", "seen", read = true)), loading = false)
+        val withCount = snap.copy(sync = snap.sync.copy(unread = 1))
+        compose.setContent { BobTheme { CommsScreen(withCount, inbox, onUnreadOnly = { unreadOnly = it }) } }
+        compose.onNodeWithTag("comms-inbox").performClick()
+        compose.onNodeWithTag("unread-hint").assertExists()
+        compose.onNodeWithTag("inbox-unread").performClick()
+        check(unreadOnly == true) { "UNREAD should ask for unread messages only" }
+    }
 }

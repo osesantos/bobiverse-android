@@ -201,6 +201,7 @@ fun CommsScreen(
     s: Snapshot,
     inbox: InboxState? = null,
     onInbox: (more: Boolean) -> Unit = {},
+    onUnreadOnly: (Boolean) -> Unit = {},
     onMission: (com.osesantos.bobiverse.data.Mission) -> Unit = {},
     older: List<com.osesantos.bobiverse.data.Event> = emptyList(),
     onOlder: () -> Unit = {},
@@ -218,7 +219,7 @@ fun CommsScreen(
                 if (inbox == null) onInbox(false)
             }
         }
-        if (inboxTab) InboxList(inbox, now, onInbox, onRead) else EventList(s.copy(events = s.events + older), now, open, { open = it }, onMission, onOlder)
+        if (inboxTab) InboxList(inbox, now, onInbox, onRead, s.sync.unread, onUnreadOnly) else EventList(s.copy(events = s.events + older), now, open, { open = it }, onMission, onOlder)
     }
 }
 
@@ -250,9 +251,26 @@ private fun EventList(s: Snapshot, now: Instant, open: String, onOpen: (String) 
 }
 
 @Composable
-private fun InboxList(inbox: InboxState?, now: Instant, onLoad: (more: Boolean) -> Unit, onRead: (Long) -> Unit = {}) {
+private fun InboxList(
+    inbox: InboxState?,
+    now: Instant,
+    onLoad: (more: Boolean) -> Unit,
+    onRead: (Long) -> Unit = {},
+    unread: Int = -1,
+    onUnreadOnly: (Boolean) -> Unit = {},
+) {
     var open by rememberSaveable { mutableStateOf(-1L) }
     LazyColumn(Modifier.fillMaxSize().testTag("inbox")) {
+        item {
+            Row {
+                HudButton((if (inbox?.unreadOnly == true) "" else "▸ ") + "ALL", "inbox-all") { onUnreadOnly(false) }
+                HudButton((if (inbox?.unreadOnly == true) "▸ " else "") + "UNREAD" + if (unread > 0) " ($unread)" else "", "inbox-unread") { onUnreadOnly(true) }
+            }
+            // The count comes from the game; the list shows the newest page, so an older unread one may not be on it.
+            if (inbox != null && !inbox.loading && !inbox.unreadOnly && unread > 0 && inbox.messages.none { !it.read }) {
+                Text("your $unread unread ${if (unread == 1) "message is" else "messages are"} older than this page · tap UNREAD", Modifier.padding(vertical = 4.dp).testTag("unread-hint"), style = Mono.copy(color = Pal.Purple, fontSize = Small))
+            }
+        }
         when {
             inbox == null || inbox.loading && inbox.messages.isEmpty() -> item { Text("◐ reading the inbox…", style = Mono.copy(color = Pal.Muted)) }
             inbox.messages.isEmpty() -> item { Text(inbox.error.ifEmpty { "no messages" }, style = Mono.copy(color = Pal.Muted)) }

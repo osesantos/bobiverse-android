@@ -95,7 +95,7 @@ fun AppRoot(
                         vm.openCommands(travelMenu(vm.catalogue, state.snapshot, star, dist))
                     }
                     Station.COMMS -> CommsScreen(
-                        state.snapshot, state.inbox, { vm.loadInbox(it) },
+                        state.snapshot, state.inbox, { vm.loadInbox(it) }, { vm.loadInbox(unreadOnly = it) },
                         { vm.openCommands(missionMenu(vm.catalogue, state.snapshot, it)) }, state.older, { vm.loadOlder() }, { vm.markRead(it) },
                     )
                     Station.BLUEPRINTS -> BlueprintsScreen(state.snapshot) { rep, type -> vm.openCommands(printMenu(vm.catalogue, state.snapshot, rep, type)) }

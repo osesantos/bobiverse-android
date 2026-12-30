@@ -78,7 +78,7 @@ class Api(
      */
     suspend fun markRead(ids: List<Long>, actions: Budget): Fetched {
         val body = kotlinx.serialization.json.JsonObject(mapOf("ids" to kotlinx.serialization.json.JsonArray(ids.map { kotlinx.serialization.json.JsonPrimitive(it) })))
-        return post(CommandRequest("POST", "/v1/messages/read", body), actions).also { if (it.error == null) cache.delete("messages") }
+        return post(CommandRequest("POST", "/v1/messages/read", body), actions).also { if (it.error == null) cache.delete("messages"); cache.delete("messages-unread") }
     }
 
     /** Posts never retry, not even OkHttp's silent reconnect: a command reaches the game at most once. */

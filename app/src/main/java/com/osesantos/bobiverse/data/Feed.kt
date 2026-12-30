@@ -106,10 +106,12 @@ class Feed(
     }
 
     /** The inbox, newest first: one page and the cursor for the next (null at the end). */
-    suspend fun messages(cursor: Long? = null): Triple<List<Message>, Long?, String?> {
+    suspend fun messages(cursor: Long? = null, unreadOnly: Boolean = false): Triple<List<Message>, Long?, String?> {
         // The first page asks for the latest messages; "latest" cannot be combined with a cursor.
-        val q = mapOf("limit" to "20") + (cursor?.let { mapOf("cursor" to it.toString()) } ?: mapOf("latest" to "true"))
-        val f = api.get("messages" + (cursor?.let { "/$it" } ?: ""), "/v1/messages", q, Ttl.MESSAGES)
+        val q = mapOf("limit" to "20") + (cursor?.let { mapOf("cursor" to it.toString()) } ?: mapOf("latest" to "true")) +
+            (if (unreadOnly) mapOf("unread_only" to "true") else emptyMap())
+        val key = (if (unreadOnly) "messages-unread" else "messages") + (cursor?.let { "/$it" } ?: "")
+        val f = api.get(key, "/v1/messages", q, Ttl.MESSAGES)
         val r = f.data.obj()
         val list = r.objs("messages").map {
             Message(

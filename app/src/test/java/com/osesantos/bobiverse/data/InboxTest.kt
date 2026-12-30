@@ -88,4 +88,14 @@ class InboxTest {
         assertEquals("""{"ids":[1426800]}""", r.body?.utf8())
         assertEquals(1, server.requestCount)
     }
+
+    @Test
+    fun unreadMessagesCanBeAskedForWhereverTheyAre() = runTest {
+        server.enqueue(MockResponse(body = """{"messages":[{"id":9,"title":"older but unread","is_read":false,"created_at":"2026-12-20T10:00:00+00:00"}],"next_cursor":null}"""))
+        val (page, _, _) = Feed(api(), null).messages(unreadOnly = true)
+        assertEquals("older but unread", page.single().title)
+        val q = server.takeRequest().url
+        assertEquals("true", q.queryParameter("unread_only"))
+        assertEquals("true", q.queryParameter("latest"))
+    }
 }

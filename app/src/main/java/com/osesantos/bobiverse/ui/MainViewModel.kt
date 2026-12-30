@@ -50,6 +50,8 @@ data class InboxState(
     val next: Long? = null,
     val loading: Boolean = true,
     val error: String = "",
+    /** Only unread messages, asked of the game wherever they are in the history. */
+    val unreadOnly: Boolean = false,
 )
 
 data class UiState(
@@ -179,15 +181,15 @@ class MainViewModel(
     // ── inbox ──────────────────────────────────────────────────────────────────
 
     /** Loads the first inbox page, or the next one when [more]. */
-    fun loadInbox(more: Boolean = false) = viewModelScope.launch {
+    fun loadInbox(more: Boolean = false, unreadOnly: Boolean = _state.value.inbox?.unreadOnly ?: false) = viewModelScope.launch {
         val cur = _state.value.inbox
         if (more && (cur?.next == null || cur.loading)) return@launch
-        _state.update { it.copy(inbox = (if (more) cur else InboxState())?.copy(loading = true)) }
-        val (page, next, error) = feed.messages(if (more) cur?.next else null)
+        _state.update { it.copy(inbox = (if (more) cur else InboxState(unreadOnly = unreadOnly))?.copy(loading = true)) }
+        val (page, next, error) = feed.messages(if (more) cur?.next else null, unreadOnly)
         _state.update { st ->
             val base = if (more) st.inbox?.messages.orEmpty() else emptyList()
             val all = (base + page).distinctBy { it.id }.sortedWith(compareByDescending<com.osesantos.bobiverse.data.Message> { it.createdAt }.thenByDescending { it.id })
-            st.copy(inbox = InboxState(all, next, false, error.orEmpty()))
+            st.copy(inbox = InboxState(all, next, false, error.orEmpty(), unreadOnly))
         }
     }
 
