@@ -173,8 +173,12 @@ fun FleetScreen(s: Snapshot, now: Instant, onReplicant: (String) -> Unit = {}, o
         relayed(s).forEach { (relay, devices) ->
             val key = "relay-${relay.code}"
             item(key) {
-                HudPanel("⟟ RELAY · ${relay.location.substringBefore('-')}", Modifier.clickable { open = if (open == key) "" else key }.testTag(key), focused = open == key) {
-                    Text("${relay.type.replace('_', ' ')} ${relay.code} · ${relay.location}", style = Mono.copy(color = Pal.Muted, fontSize = Small))
+                HudPanel("⟟ RELAY · ${relay.location.substringBefore('-').ifEmpty { "NOT DEPLOYED" }}", Modifier.clickable { open = if (open == key) "" else key }.testTag(key), focused = open == key) {
+                    Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                        Text("${relay.type.replace('_', ' ')} ${relay.code} · ${relay.location.ifEmpty { relay.status }}", Modifier.weight(1f), style = Mono.copy(color = Pal.Muted, fontSize = Small))
+                        Actions("device-actions-${relay.code}") { onDevice(relay.code) }
+                    }
+                    relayHint(relay)?.let { Text(it, style = Mono.copy(color = Pal.Orange, fontSize = Small)) }
                     if (open == key) devices.forEach { d -> DeviceRow(d, now, { onInfo(d.code) }) { onDevice(d.code) } }
                     else Text("${devices.size} devices in reach · tap to open", style = Mono.copy(color = Pal.Muted, fontSize = Tiny))
                 }
@@ -190,9 +194,19 @@ fun FleetScreen(s: Snapshot, now: Instant, onReplicant: (String) -> Unit = {}, o
 fun relayed(s: Snapshot): List<Pair<com.osesantos.bobiverse.data.Device, List<com.osesantos.bobiverse.data.Device>>> {
     val all = s.replicants.flatMap { it.devices }
     fun star(d: com.osesantos.bobiverse.data.Device) = d.location.substringBefore('-')
-    return all.filter { ("relay" in it.type || "relay" in it.features || it.type == "system_hub") && it.location.isNotEmpty() }
-        .distinctBy(::star)
+    val relays = all.filter { "relay" in it.type || "relay" in it.features || it.type == "system_hub" }
+    val deployed = relays.filter { it.location.isNotEmpty() }.distinctBy(::star)
         .map { relay -> relay to all.filter { star(it) == star(relay) && it.code != relay.code }.sortedBy { it.type } }
+    return deployed + relays.filter { it.location.isEmpty() }.map { it to emptyList() }
+}
+
+/** What a relay still needs before it relays: deploying at an L4/L5 point, then activate (docs: FTL relays). */
+fun relayHint(d: com.osesantos.bobiverse.data.Device): String? = when {
+    d.type == "system_hub" -> null
+    d.location.isEmpty() -> "stowed · travel to a planet's L4 or L5, deploy, then activate"
+    !d.location.endsWith("-L4") && !d.location.endsWith("-L5") -> "needs an L4 or L5 point to work"
+    d.status in setOf("idle", "deployed", "inactive") -> "deployed · activate it to start relaying"
+    else -> null
 }
 
 @Composable

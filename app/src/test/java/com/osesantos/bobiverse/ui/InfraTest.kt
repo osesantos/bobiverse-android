@@ -92,4 +92,14 @@ class InfraTest {
         assertEquals("R", menu.entries.single { it.spec.name == "travel" }.target)
         assertEquals(menu.entries.map { it.spec.name }, deviceMenu(cat, snap, "V1")!!.entries.map { it.spec.name })
     }
+
+    @Test
+    fun aStowedRelayIsListedWithWhatItNeeds() {
+        val stowed = Device("RL9", "ftl_relay", status = "stowed")
+        val snap = com.osesantos.bobiverse.data.Snapshot(replicants = listOf(com.osesantos.bobiverse.data.Replicant("R", "Tom-1", devices = listOf(stowed))))
+        assertEquals(listOf("RL9"), relayed(snap).map { it.first.code })
+        assertEquals("stowed · travel to a planet's L4 or L5, deploy, then activate", relayHint(stowed))
+        assertEquals("deployed · activate it to start relaying", relayHint(Device("R", "ftl_relay", location = "X-4-L4", status = "idle")))
+        assertEquals(null, relayHint(Device("R", "ftl_relay", location = "X-4-L4", status = "relaying")))
+    }
 }
