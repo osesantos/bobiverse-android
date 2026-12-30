@@ -14,6 +14,11 @@ class Feed(
     private val zone: ZoneId = ZoneId.systemDefault(),
 ) {
     private val lastStar = mutableMapOf<String, String>()
+    private var seenEvents: Set<String>? = null
+
+    /** The cache keys the last refresh dropped because new events changed those places. */
+    var stale: Set<String> = emptySet()
+        private set
 
     var snapshot = Snapshot()
         private set
@@ -42,6 +47,9 @@ class Feed(
         val rawEvents = keep(api.get("events", "/v1/events", mapOf("limit" to "50"), Ttl.EVENTS)).objs("events")
         val events = rawEvents.map { eventFrom(it, zone) }.sortedByDescending { it.createdAt ?: Instant.MIN }
         val withDigests = applyDigests(replicants, rawEvents).let { originFromEvents(it, events) }
+        stale = staleKeys(seenEvents, events)
+        api.invalidate(*stale.toTypedArray())
+        if (rawEvents.isNotEmpty() || inventory.data != null) seenEvents = events.map { it.id }.toSet()
 
         var starList = snapshot.stars
         me.objs("replicants").firstOrNull()?.str("replicant_code")?.let { code ->
@@ -180,6 +188,33 @@ fun logEvent(e: JsonObject): Event {
         summary = msg.ifEmpty { eventSummary("", p) }, detail = listOf(msg, d).filter { it.isNotEmpty() }.joinToString("\n\n"),
         fields = eventFields("", "", "", p), createdAt = parseTime(e.str("created_at")),
     )
+}
+
+/** Events that change a place: its details (devices, stock, sites) must be read again. */
+private val PLACE_EVENTS = setOf(
+    "travel.arrived", "travel.departed", "device.deployed", "device.stowed", "mining.started", "mining.stopped",
+    "mining.resource_depleted", "mining.relocated", "site.depleted", "salvage.depleted", "transport.delivered", "transport.collected",
+)
+
+/** Events that also change what the system map shows. */
+private val SYSTEM_EVENTS = setOf("scan.completed", "search.completed", "salvage.discovered", "event.discovered", "event.completed")
+
+/**
+ * The cached places new events changed, as bobctl's watchEvents does. Travel events carry their places only in
+ * the payload (destination, origin), so those count too. Nothing on the first refresh ([seen] null).
+ */
+fun staleKeys(seen: Set<String>?, events: List<Event>): Set<String> {
+    if (seen == null) return emptySet()
+    return events.filter { it.id !in seen }.flatMap { e ->
+        val payload = e.fields.toMap()
+        val places = listOf(e.location, payload["location"], payload["destination"], payload["origin"]).filter { !it.isNullOrEmpty() }.map { "locations/$it" }
+        when {
+            e.name in SYSTEM_EVENTS -> places + listOfNotNull(e.star.takeIf { it.isNotEmpty() }?.let { "systems/$it" })
+            e.name in PLACE_EVENTS -> places
+            e.name == "experience.gained" && payload["source"] == "scan" && e.star.isNotEmpty() -> listOf("systems/${e.star}")
+            else -> emptyList()
+        }
+    }.toSet()
 }
 
 /** Activities the API reports only in the status text, such as "repairing (36D4711F)", with the target. */

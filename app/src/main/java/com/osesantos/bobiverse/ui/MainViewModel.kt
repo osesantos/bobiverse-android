@@ -31,6 +31,8 @@ data class SystemState(
     val error: String = "",
     val details: Map<String, BodyDetails> = emptyMap(),
     val reading: Set<String> = emptySet(),
+    /** Reloading in the background while the last data stays on screen. */
+    val refreshing: Boolean = false,
 )
 
 /** The device popup: which device, which tab, and its logs once the LOGS tab is opened. */
@@ -84,6 +86,33 @@ class MainViewModel(
         val fresh = newAlerts(seen, s)
         seen = s.events.map { it.id }.toSet()
         _state.update { it.copy(snapshot = s, alerts = alerts(s), banner = fresh.firstOrNull() ?: it.banner) }
+        _state.value.system?.let { sys ->
+            val mine = setOf("systems/${sys.star}") + sys.system?.bodies.orEmpty().map { "locations/${it.designation}" }
+            if (feed.stale.any { it in mine }) reloadSystem(sys.star)
+        }
+    }
+
+    /** The REFRESH button: reads the open system and every body again, keeping them on screen meanwhile. */
+    fun refreshSystem() = viewModelScope.launch {
+        val sys = _state.value.system ?: return@launch
+        api.invalidate("systems/${sys.star}", *sys.system?.bodies.orEmpty().map { "locations/${it.designation}" }.toTypedArray())
+        reloadSystem(sys.star)
+    }
+
+    private suspend fun reloadSystem(star: String) {
+        _state.update { it.copy(system = it.system?.copy(refreshing = true)) }
+        val (system, error) = feed.system(star)
+        val details = system?.bodies.orEmpty().map { b -> viewModelScope.async { b.designation to feed.details(b.designation).first } }.awaitAll()
+        _state.update { st ->
+            st.copy(
+                system = st.system?.takeIf { it.star == star }?.let { s ->
+                    s.copy(
+                        system = system ?: s.system, error = error.orEmpty(), refreshing = false,
+                        details = s.details + details.mapNotNull { (k, v) -> v?.let { k to it } },
+                    )
+                },
+            )
+        }
     }
 
     fun dismissBanner() = _state.update { it.copy(banner = null) }

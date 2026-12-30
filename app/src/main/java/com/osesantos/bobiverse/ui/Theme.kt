@@ -91,7 +91,7 @@ fun BobTheme(content: @Composable () -> Unit) = MaterialTheme(
 @Composable
 fun HudPanel(title: String, modifier: Modifier = Modifier, focused: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
     val edge = if (focused) Pal.Primary else Pal.Border
-    Box(modifier.padding(top = 8.dp)) {
+    Box(modifier.padding(horizontal = 2.dp, vertical = 4.dp).padding(top = 8.dp)) {
         Column(
             Modifier.fillMaxWidth().border(1.dp, edge, RoundedCornerShape(8.dp)).padding(start = 12.dp, end = 12.dp, top = 14.dp, bottom = 10.dp),
             content = content,

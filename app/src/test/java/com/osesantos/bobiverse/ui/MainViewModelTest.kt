@@ -82,8 +82,9 @@ class MainViewModelTest {
     }
 
     private fun vm(): MainViewModel {
-        val api = Api(server.url("/").toString(), guardedClient(), { "tok" }, Budget(System::currentTimeMillis), JsonCache(File(tmp.root, "cache"), System::currentTimeMillis))
-        return MainViewModel(Feed(api, StarMemory(File(tmp.root, "stars.json"))), api, MemoryTokenStore("tok"), Catalogue.parse(File("src/main/assets/commands.json").readText()), actionBudget(System::currentTimeMillis))
+        // Budgets that never wait: the test main dispatcher runs delay() on virtual time nothing advances here.
+        val api = Api(server.url("/").toString(), guardedClient(), { "tok" }, Budget(System::currentTimeMillis, burst = 1_000), JsonCache(File(tmp.root, "cache"), System::currentTimeMillis))
+        return MainViewModel(Feed(api, StarMemory(File(tmp.root, "stars.json"))), api, MemoryTokenStore("tok"), Catalogue.parse(File("src/main/assets/commands.json").readText()), Budget(System::currentTimeMillis, burst = 1_000))
     }
 
     private fun event(id: String, name: String, payload: String = "{}") =
@@ -229,5 +230,28 @@ class MainViewModelTest {
         assertEquals("reopening within 15 s comes from the cache", 1, paths.count { it.endsWith("/logs") })
         v.deviceTab(true, refresh = true).join()
         assertEquals("REFRESH reads again", 2, paths.count { it.endsWith("/logs") })
+    }
+
+    @Test
+    fun anArrivalReReadsThatBodyWhileItsSystemIsOpen() = runBlocking {
+        val v = ready()
+        v.openSystem("CORJORYX").join()
+        val before = paths.count { it == "/v1/locations/CORJORYX-1" }
+        events.add(0, event("7", "travel.arrived", """{"destination":"CORJORYX-1","origin":"CORJORYX-BELT-1"}"""))
+        File(tmp.root, "cache/events.json").delete()
+        v.refreshOnce()
+        assertEquals("the arrival should re-read the body it arrived at", before + 1, paths.count { it == "/v1/locations/CORJORYX-1" })
+        assertTrue(!v.state.value.system!!.refreshing)
+        assertEquals("the other bodies stay cached", 1, paths.count { it == "/v1/locations/CORJORYX-2" })
+    }
+
+    @Test
+    fun refreshReadsTheSystemAndEveryBodyAgainKeepingThemOnScreen() = runBlocking {
+        val v = ready()
+        v.openSystem("CORJORYX").join()
+        v.refreshSystem().join()
+        assertEquals(2, paths.count { it == "/v1/locations/CORJORYX" })
+        assertEquals(2, paths.count { it == "/v1/locations/CORJORYX-BELT-1" })
+        assertEquals(5, v.state.value.system!!.details.size)
     }
 }

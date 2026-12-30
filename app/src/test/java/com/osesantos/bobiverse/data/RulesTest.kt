@@ -101,4 +101,23 @@ class RulesTest {
             "multiplayer.replicant_left" to "Bob-1 left the system",
         ).forEach { (name, want) -> assertEquals(name, want, eventSummary(name, c.o(name), ZoneOffset.UTC)) }
     }
+
+    @Test
+    fun eventsDropTheCachedPlacesTheyChanged() {
+        val seen = setOf("1")
+        val events = listOf(
+            Event("1", "mining.started", location = "OLD-1"),
+            // as the API sends arrivals: no location, the place is only in the payload
+            Event("2", "travel.arrived", fields = listOf("destination" to "HELKLEUS-3", "origin" to "HELKLEUS-BELT-1")),
+            Event("3", "mining.resource_depleted", location = "HELKLEUS-BELT-1"),
+            Event("4", "experience.gained", star = "HELKLEUS", fields = listOf("source" to "scan")),
+            Event("5", "scan.completed", star = "KENUEL", location = "KENUEL-2"),
+            Event("6", "message.new"),
+        )
+        assertEquals(
+            setOf("locations/HELKLEUS-3", "locations/HELKLEUS-BELT-1", "systems/HELKLEUS", "locations/KENUEL-2", "systems/KENUEL"),
+            staleKeys(seen, events),
+        )
+        assertTrue("nothing on the first refresh: the cache is fresh then", staleKeys(null, events).isEmpty())
+    }
 }

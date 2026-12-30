@@ -69,7 +69,7 @@ fun AppRoot(state: UiState, vm: MainViewModel, now: Instant = rememberNow()) {
                 val sys = state.system
                 if (sys != null) {
                     BackHandler(onBack = vm::closeSystem)
-                    SystemScreen(sys, state.snapshot, now, vm::closeSystem) { body, unscanned ->
+                    SystemScreen(sys, state.snapshot, now, vm::closeSystem, { vm.refreshSystem() }) { body, unscanned ->
                         vm.openCommands(travelMenu(vm.catalogue, state.snapshot, body, scanStar = if (unscanned) sys.star else ""))
                     }
                 } else when (station) {

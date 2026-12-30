@@ -38,13 +38,15 @@ import java.time.Instant
 import kotlin.math.ln
 
 @Composable
-fun SystemScreen(state: SystemState, snap: Snapshot, now: Instant, onBack: () -> Unit, onTravel: (String, Boolean) -> Unit = { _, _ -> }) {
+fun SystemScreen(state: SystemState, snap: Snapshot, now: Instant, onBack: () -> Unit, onRefresh: () -> Unit = {}, onTravel: (String, Boolean) -> Unit = { _, _ -> }) {
     val sys = state.system
     var pick by rememberSaveable(state.star) { mutableStateOf(0) }
     Column(Modifier.fillMaxSize().testTag("system")) {
-        Row(Modifier.padding(vertical = 6.dp)) {
+        Row(Modifier.padding(vertical = 2.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
             Text("‹ STARMAP", Modifier.tap("back", onBack).padding(end = 12.dp), style = Mono.copy(color = Pal.Primary, fontWeight = FontWeight.Bold))
-            Text("SYSTEM · ${state.star}" + (sys?.spectral?.takeIf { it.isNotEmpty() }?.let { " · $it-type" } ?: ""), style = Mono.copy(fontWeight = FontWeight.Bold))
+            Text("SYSTEM · ${state.star}" + (sys?.spectral?.takeIf { it.isNotEmpty() }?.let { " · $it-type" } ?: ""), Modifier.weight(1f), style = Mono.copy(fontWeight = FontWeight.Bold))
+            if (state.refreshing) Text("◐ ", style = Mono.copy(color = Pal.Muted))
+            HudButton("⟳", "refresh-system", onRefresh)
         }
         when {
             state.loading -> Text("◐ reading ${state.star}…", style = Mono.copy(color = Pal.Muted))
