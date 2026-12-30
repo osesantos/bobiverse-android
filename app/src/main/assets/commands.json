@@ -1261,6 +1261,206 @@
       ]
     },
     {
+      "name": "set_directive",
+      "title": "directive trade",
+      "summary": "Open the shop: its name, description and BobNet announcement",
+      "scope": "device",
+      "tier": "safe",
+      "directive": "trade",
+      "controller": "trade",
+      "invalidates": [
+        "devices",
+        "events",
+        "replicants/{replicant}"
+      ],
+      "args": [
+        {
+          "name": "name",
+          "kind": "text",
+          "required": true,
+          "hint": "Bob's Bits and Bobs",
+          "key": "configuration.name"
+        },
+        {
+          "name": "description",
+          "kind": "text",
+          "key": "configuration.description"
+        },
+        {
+          "name": "announcement",
+          "kind": "text",
+          "key": "configuration.announcement"
+        }
+      ]
+    },
+    {
+      "name": "buy",
+      "title": "buy",
+      "summary": "Pay this trade's price and take its reward (your replicant must be at the shop)",
+      "scope": "device",
+      "tier": "irreversible",
+      "types": [
+        "ami_trade_controller"
+      ],
+      "path": "/v1/devices/{code}/trades/{trade_code}",
+      "invalidates": [
+        "devices",
+        "events",
+        "replicants/{replicant}"
+      ],
+      "args": [
+        {
+          "name": "trade_code",
+          "kind": "text",
+          "required": true,
+          "hint": "TRD-1A893F"
+        }
+      ]
+    },
+    {
+      "name": "create_trade",
+      "title": "create_trade",
+      "summary": "List a trade; its rewards go into escrow",
+      "scope": "device",
+      "tier": "costly",
+      "types": [
+        "ami_trade_controller"
+      ],
+      "path": "/v1/devices/{code}/trades",
+      "invalidates": [
+        "devices",
+        "events",
+        "replicants/{replicant}"
+      ],
+      "args": [
+        {
+          "name": "name",
+          "kind": "text",
+          "required": true,
+          "hint": "Cheap mining drones"
+        },
+        {
+          "name": "stock",
+          "kind": "number",
+          "required": true,
+          "hint": "3"
+        },
+        {
+          "name": "pay_resources",
+          "kind": "resource_list",
+          "hint": "100 structural",
+          "key": "criteria.resources"
+        },
+        {
+          "name": "pay_devices",
+          "kind": "device_counts",
+          "hint": "1 compute_core",
+          "key": "criteria.devices"
+        },
+        {
+          "name": "give_resources",
+          "kind": "resource_list",
+          "hint": "150 volatiles",
+          "key": "rewards.resources"
+        },
+        {
+          "name": "give_devices",
+          "kind": "device_counts",
+          "hint": "5 mining_drone",
+          "key": "rewards.devices"
+        }
+      ]
+    },
+    {
+      "name": "delete_trade",
+      "title": "delete_trade",
+      "summary": "Remove a trade; its escrow comes back to you",
+      "scope": "device",
+      "tier": "safe",
+      "types": [
+        "ami_trade_controller"
+      ],
+      "method": "DELETE",
+      "path": "/v1/devices/{code}/trades/{trade_code}",
+      "invalidates": [
+        "devices",
+        "events",
+        "replicants/{replicant}"
+      ],
+      "args": [
+        {
+          "name": "trade_code",
+          "kind": "text",
+          "required": true,
+          "hint": "TRD-E400B1"
+        }
+      ]
+    },
+    {
+      "name": "accept_job",
+      "title": "accept_job",
+      "summary": "Take this job (one at a time; the deadline starts)",
+      "scope": "job",
+      "tier": "costly",
+      "path": "/v1/jobs/{code}/accept",
+      "invalidates": [
+        "devices",
+        "events",
+        "replicants/{replicant}"
+      ],
+      "args": []
+    },
+    {
+      "name": "complete_job",
+      "title": "complete_job",
+      "summary": "Hand in the job at the station",
+      "scope": "job",
+      "tier": "safe",
+      "path": "/v1/jobs/{code}/complete",
+      "invalidates": [
+        "devices",
+        "events",
+        "replicants/{replicant}"
+      ],
+      "args": []
+    },
+    {
+      "name": "abandon_job",
+      "title": "abandon_job",
+      "summary": "Drop the job (reputation loss with its faction)",
+      "scope": "job",
+      "tier": "irreversible",
+      "method": "DELETE",
+      "path": "/v1/jobs/{code}",
+      "invalidates": [
+        "devices",
+        "events",
+        "replicants/{replicant}"
+      ],
+      "args": []
+    },
+    {
+      "name": "contribute",
+      "title": "contribute",
+      "summary": "Give devices here to the megastructure; they are consumed",
+      "scope": "location",
+      "tier": "irreversible",
+      "path": "/v1/locations/{code}/contribute",
+      "invalidates": [
+        "devices",
+        "events",
+        "replicants/{replicant}"
+      ],
+      "args": [
+        {
+          "name": "devices",
+          "kind": "device_list",
+          "required": true,
+          "hint": "devices at this location"
+        }
+      ]
+    },
+    {
       "name": "resolve",
       "title": "resolve",
       "summary": "Hand over the requirements and complete the event",
@@ -2246,6 +2446,137 @@
     },
     {
       "command": 61,
+      "target": "57F0F6C8",
+      "args": {
+        "announcement": "SOL-BELT-1",
+        "description": "SOL-BELT-1",
+        "name": "SOL-BELT-1"
+      },
+      "request": {
+        "method": "POST",
+        "path": "/v1/devices/57F0F6C8",
+        "body": {
+          "command": "set_directive",
+          "configuration": {
+            "announcement": "SOL-BELT-1",
+            "description": "SOL-BELT-1",
+            "name": "SOL-BELT-1"
+          },
+          "directive": "trade"
+        }
+      }
+    },
+    {
+      "command": 62,
+      "target": "57F0F6C8",
+      "args": {
+        "trade_code": "SOL-BELT-1"
+      },
+      "request": {
+        "method": "POST",
+        "path": "/v1/devices/57F0F6C8/trades/SOL-BELT-1",
+        "body": {}
+      }
+    },
+    {
+      "command": 63,
+      "target": "57F0F6C8",
+      "args": {
+        "give_devices": "5 point_defence_array",
+        "give_resources": "250 conductive, 100 silicates",
+        "name": "SOL-BELT-1",
+        "pay_devices": "5 point_defence_array",
+        "pay_resources": "250 conductive, 100 silicates",
+        "stock": "3"
+      },
+      "request": {
+        "method": "POST",
+        "path": "/v1/devices/57F0F6C8/trades",
+        "body": {
+          "criteria": {
+            "devices": {
+              "point_defence_array": 5
+            },
+            "resources": {
+              "conductive": 250,
+              "silicates": 100
+            }
+          },
+          "name": "SOL-BELT-1",
+          "rewards": {
+            "devices": {
+              "point_defence_array": 5
+            },
+            "resources": {
+              "conductive": 250,
+              "silicates": 100
+            }
+          },
+          "stock": 3
+        }
+      }
+    },
+    {
+      "command": 64,
+      "target": "57F0F6C8",
+      "args": {
+        "trade_code": "SOL-BELT-1"
+      },
+      "request": {
+        "method": "DELETE",
+        "path": "/v1/devices/57F0F6C8/trades/SOL-BELT-1",
+        "body": {}
+      }
+    },
+    {
+      "command": 65,
+      "target": "57F0F6C8",
+      "args": {},
+      "request": {
+        "method": "POST",
+        "path": "/v1/jobs/57F0F6C8/accept",
+        "body": {}
+      }
+    },
+    {
+      "command": 66,
+      "target": "57F0F6C8",
+      "args": {},
+      "request": {
+        "method": "POST",
+        "path": "/v1/jobs/57F0F6C8/complete",
+        "body": {}
+      }
+    },
+    {
+      "command": 67,
+      "target": "57F0F6C8",
+      "args": {},
+      "request": {
+        "method": "DELETE",
+        "path": "/v1/jobs/57F0F6C8",
+        "body": {}
+      }
+    },
+    {
+      "command": 68,
+      "target": "57F0F6C8",
+      "args": {
+        "devices": "a1b2c3d4, E5F60718"
+      },
+      "request": {
+        "method": "POST",
+        "path": "/v1/locations/57F0F6C8/contribute",
+        "body": {
+          "devices": [
+            "A1B2C3D4",
+            "E5F60718"
+          ]
+        }
+      }
+    },
+    {
+      "command": 69,
       "target": "SOL-2/SOL-2-EVT-001",
       "args": {},
       "request": {
@@ -2255,7 +2586,7 @@
       }
     },
     {
-      "command": 62,
+      "command": 70,
       "target": "57F0F6C8",
       "args": {},
       "request": {

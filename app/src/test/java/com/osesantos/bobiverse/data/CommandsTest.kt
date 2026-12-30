@@ -81,6 +81,6 @@ class CommandsTest {
         assertEquals(listOf("retrieve"), catalogue.forDevice("equipment_locker", emptyList()).map { it.name })
         val e = assertThrows(CommandError::class.java) { catalogue.find("device", "dequeue_print").build("AF01", mapOf("index" to "first")) }
         assertEquals("index must be a number, got \"first\"", e.message)
-        assertEquals("exactly bobctl's 11 irreversible commands", 11, catalogue.commands.count { it.tier == "irreversible" })
+        assertEquals("exactly bobctl's 14 irreversible commands", 14, catalogue.commands.count { it.tier == "irreversible" })
     }
 }

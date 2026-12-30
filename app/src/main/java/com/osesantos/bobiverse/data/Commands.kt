@@ -128,6 +128,12 @@ private fun put(body: MutableMap<String, JsonElement>, key: String, v: JsonEleme
 private fun value(kind: String, v: String, name: String = kind): JsonElement = when (kind) {
     "resource_list" -> JsonObject(parseResources(v).mapValues { JsonPrimitive(it.value) })
     "ratios" -> JsonObject(parseRatios(v).mapValues { JsonPrimitive(it.value) })
+    "device_counts" -> JsonObject(
+        v.split(",").map { it.trim().split(Regex("\\s+")) }.filter { it != listOf("") }.groupBy({ p ->
+            if (p.size != 2 || (p[0].toIntOrNull() ?: 0) <= 0) throw CommandError("write devices like \"5 point_defence_array\", got \"${p.joinToString(" ")}\"")
+            p[1]
+        }, { it[0].toInt() }).mapValues { JsonPrimitive(it.value.sum()) },
+    )
     "bool" -> JsonPrimitive(v == "yes")
     "device_code" -> JsonPrimitive(v.uppercase())
     "number" -> JsonPrimitive(v.toDoubleOrNull() ?: throw CommandError("$name must be a number, got \"$v\""))
