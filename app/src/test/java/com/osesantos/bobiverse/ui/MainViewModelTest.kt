@@ -254,4 +254,17 @@ class MainViewModelTest {
         assertEquals(2, paths.count { it == "/v1/locations/CORJORYX-BELT-1" })
         assertEquals(5, v.state.value.system!!.details.size)
     }
+
+    @Test
+    fun travelOffersEachPlanetsL4UnderItAndTheOtherPointsAfter() = runBlocking {
+        val v = ready()
+        val e = CmdEntry(v.catalogue.find("device", "travel"), "A1B2C3D4", "drone", star = "CORJORYX")
+        v.openCommands(CmdState("x", listOf(e)))
+        v.pick(e).join()
+        val places = v.cmd().choices.values.first { c -> c.any { it.value.endsWith("-L4") } }.map { it.value }
+        val planet = places.first { "$it-L4" in places }
+        assertEquals("$planet-L4", places[places.indexOf(planet) + 1])
+        assertTrue(places.takeLast(4).all { it.startsWith("$planet-L") || "-L" in it })
+        assertTrue("$planet-L5" in places)
+    }
 }

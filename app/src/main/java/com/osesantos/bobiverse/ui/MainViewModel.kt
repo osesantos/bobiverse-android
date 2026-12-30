@@ -99,6 +99,9 @@ data class UiState(
     val goTo: String = "",
 )
 
+/** The other Lagrange points, offered after the bodies (L4 sits under each planet). */
+private val LAGRANGE = listOf("L5" to "stable, behind the planet", "L1" to "towards the star", "L2" to "behind the planet, in shade", "L3" to "opposite side of the orbit")
+
 class MainViewModel(
     private val feed: Feed,
     private val api: Api,
@@ -445,7 +448,13 @@ class MainViewModel(
     private suspend fun places(star: String, here: String, prefill: String): List<Choice> {
         val sys = feed.system(star).first ?: return if (prefill.isEmpty()) emptyList() else listOf(Choice(prefill))
         val all = listOfNotNull(sys.entryPoint.takeIf { it.isNotEmpty() }?.let { Choice(it, "entry point") }) +
-            sys.bodies.map { b -> Choice(b.designation, b.type + (if (b.au > 0) " · %.2f AU".format(b.au) else "")) }
+            sys.bodies.flatMap { b ->
+                listOf(Choice(b.designation, b.type + (if (b.au > 0) " · %.2f AU".format(b.au) else ""))) +
+                    // Each planet's L4 right under it: the stable point relays and hubs need (docs: locations).
+                    if (b.kind == com.osesantos.bobiverse.data.BodyKind.PLANET) listOf(Choice("${b.designation}-L4", "↳ Lagrange L4 · stable")) else emptyList()
+            } + sys.bodies.filter { it.kind == com.osesantos.bobiverse.data.BodyKind.PLANET }.flatMap { b ->
+                LAGRANGE.map { (n, what) -> Choice("${b.designation}-$n", "Lagrange $n · $what") }
+            }
         val marked = all.map { if (it.value == here) it.copy(label = it.label + " · here") else it }
         return if (prefill.isNotEmpty() && marked.none { it.value == prefill }) listOf(Choice(prefill)) + marked else marked
     }
