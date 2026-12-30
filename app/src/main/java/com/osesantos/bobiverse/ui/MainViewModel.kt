@@ -4,6 +4,9 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.osesantos.bobiverse.data.Alert
 import com.osesantos.bobiverse.data.Api
+import com.osesantos.bobiverse.data.Budget
+import com.osesantos.bobiverse.data.Catalogue
+import kotlinx.serialization.json.JsonElement
 import com.osesantos.bobiverse.data.BodyDetails
 import com.osesantos.bobiverse.data.Feed
 import com.osesantos.bobiverse.data.Snapshot
@@ -38,9 +41,18 @@ data class UiState(
     val alerts: List<Alert> = emptyList(),
     val banner: Alert? = null,
     val system: SystemState? = null,
+    val cmd: CmdState? = null,
+    /** A one-line note after a send, such as "stow sent to mining drone A1B2C3D4". */
+    val flash: String = "",
 )
 
-class MainViewModel(private val feed: Feed, private val api: Api, private val tokens: TokenStore) : ViewModel() {
+class MainViewModel(
+    private val feed: Feed,
+    private val api: Api,
+    private val tokens: TokenStore,
+    val catalogue: Catalogue,
+    private val actions: Budget,
+) : ViewModel() {
     private val _state = MutableStateFlow(UiState(hasToken = tokens.get() != null))
     val state: StateFlow<UiState> = _state.asStateFlow()
 
@@ -106,4 +118,108 @@ class MainViewModel(private val feed: Feed, private val api: Api, private val to
     }
 
     fun closeSystem() = _state.update { it.copy(system = null) }
+
+    // ── commands ────────────────────────────────────────────────────────────────
+
+    fun openCommands(menu: CmdState?) = _state.update { it.copy(cmd = menu) }
+
+    fun closeCommands() = _state.update { it.copy(cmd = null) }
+
+    private fun cmd(f: (CmdState) -> CmdState) = _state.update { st -> st.copy(cmd = st.cmd?.let(f)) }
+
+    /** Opens a command's form with its prefill and loads the values its args can take. */
+    fun pick(entry: CmdEntry) = viewModelScope.launch {
+        cmd { it.copy(stage = Stage.FORM, entry = entry, args = entry.prefill, choices = emptyMap(), error = "", preview = "", result = "", request = null) }
+        if (entry.spec.args.isEmpty()) {
+            toReview()
+            return@launch
+        }
+        val choices = choicesFor(entry)
+        cmd { c ->
+            if (c.entry != entry) return@cmd c
+            val args = c.args.toMutableMap()
+            choices.forEach { (name, opts) -> if (args[name].isNullOrEmpty() && entry.spec.args.first { it.name == name }.required) opts.firstOrNull()?.let { args[name] = it.value } }
+            c.copy(choices = choices, args = args)
+        }
+    }
+
+    fun setArg(name: String, value: String) = cmd { it.copy(args = it.args + (name to value), error = "") }
+
+    /** Validates the form; costly commands then run their dry run, which the review shows before the confirm. */
+    fun toReview() = viewModelScope.launch {
+        cmd { it.review() }
+        val c = _state.value.cmd ?: return@launch
+        if (c.stage != Stage.REVIEW) return@launch
+        val preview = c.buildPreview() ?: return@launch
+        cmd { it.copy(busy = true) }
+        val f = api.post(preview, actions)
+        cmd { it.copy(busy = false, preview = if (f.error == null) pretty(f.data) else "", error = f.error?.let { e -> "dry run failed: $e" }.orEmpty()) }
+    }
+
+    /**
+     * Sends the reviewed command once. Irreversible commands need [typed] to equal the target code. A second tap
+     * while the first is in flight does nothing.
+     */
+    fun send(typed: String = "") = viewModelScope.launch {
+        val c = _state.value.cmd ?: return@launch
+        if (!c.canSend) return@launch
+        if (c.tier == "irreversible" && typed.trim() != c.entry!!.target) {
+            cmd { it.copy(error = "type ${c.entry.target} to confirm") }
+            return@launch
+        }
+        cmd { it.copy(busy = true, error = "") }
+        val f = api.post(c.request!!, actions)
+        cmd { it.copy(busy = false, stage = Stage.DONE, result = if (f.error == null) pretty(f.data) else "", error = f.error.orEmpty()) }
+        if (f.error == null) {
+            api.invalidate(*c.entry!!.spec.invalidates(c.entry.replicant).toTypedArray())
+            if (c.entry.spec.name == "scan" && c.entry.star.isNotEmpty()) api.invalidate("systems/${c.entry.star}")
+            _state.update { it.copy(flash = "${c.entry.spec.title} sent to ${c.entry.label}") }
+            refreshOnce()
+        }
+    }
+
+    /** One step back: review → form → menu → closed. */
+    fun back() = _state.update { st ->
+        val c = st.cmd ?: return@update st
+        st.copy(
+            cmd = when {
+                c.stage == Stage.REVIEW && c.entry!!.spec.args.isNotEmpty() -> c.copy(stage = Stage.FORM, preview = "", error = "")
+                c.stage == Stage.PICK || c.stage == Stage.DONE -> null
+                else -> c.copy(stage = Stage.PICK, entry = null, error = "", preview = "")
+            },
+        )
+    }
+
+    fun clearFlash() = _state.update { it.copy(flash = "") }
+
+    private suspend fun choicesFor(e: CmdEntry): Map<String, List<Choice>> {
+        val s = _state.value.snapshot
+        return e.spec.args.associate { a ->
+            a.name to when {
+                a.choices.isNotEmpty() -> a.choices.map { Choice(it) }
+                a.kind == "resource" -> catalogue.resources.map { Choice(it) }
+                a.kind == "place" && e.star.isNotEmpty() -> places(e.star, e.location, e.prefill[a.name].orEmpty())
+                a.kind == "site" && e.location.isNotEmpty() -> listOf(Choice("", "any site")) + feed.details(e.location).first?.sites.orEmpty().map { Choice(it.code, it.kind) }
+                a.kind == "device_code" -> s.replicants.filter { it.star == e.star }.flatMap { it.devices }.filter { it.code != e.target }
+                    .sortedBy { it.capacity ?: 2.0 }
+                    .map { d -> Choice(d.code, d.type.replace('_', ' ') + (d.capacity?.let { " · ${(it * 100).toInt()}%" } ?: "")) }
+                else -> emptyList()
+            }
+        }.filterValues { it.isNotEmpty() }
+    }
+
+    /** The system's locations, outwards from the star, keeping a prefilled destination such as one picked on the map. */
+    private suspend fun places(star: String, here: String, prefill: String): List<Choice> {
+        val sys = feed.system(star).first ?: return if (prefill.isEmpty()) emptyList() else listOf(Choice(prefill))
+        val all = listOfNotNull(sys.entryPoint.takeIf { it.isNotEmpty() }?.let { Choice(it, "entry point") }) +
+            sys.bodies.map { b -> Choice(b.designation, b.type + (if (b.au > 0) " · %.2f AU".format(b.au) else "")) }
+        val marked = all.map { if (it.value == here) it.copy(label = it.label + " · here") else it }
+        return if (prefill.isNotEmpty() && marked.none { it.value == prefill }) listOf(Choice(prefill)) + marked else marked
+    }
 }
+
+/** A response as indented JSON for the result panel; "ok" when empty. */
+fun pretty(v: JsonElement?): String =
+    if (v == null || v.toString() == "{}") "ok" else prettyJson.encodeToString(JsonElement.serializer(), v)
+
+private val prettyJson = kotlinx.serialization.json.Json { prettyPrint = true }

@@ -38,7 +38,7 @@ import java.time.Instant
 import kotlin.math.ln
 
 @Composable
-fun SystemScreen(state: SystemState, snap: Snapshot, now: Instant, onBack: () -> Unit) {
+fun SystemScreen(state: SystemState, snap: Snapshot, now: Instant, onBack: () -> Unit, onTravel: (String, Boolean) -> Unit = { _, _ -> }) {
     val sys = state.system
     var pick by rememberSaveable(state.star) { mutableStateOf(0) }
     Column(Modifier.fillMaxSize().testTag("system")) {
@@ -63,7 +63,12 @@ fun SystemScreen(state: SystemState, snap: Snapshot, now: Instant, onBack: () ->
                     }
                 }
                 LazyColumn(Modifier.weight(1f)) {
-                    item { sys.bodies.getOrNull(i)?.let { BodyPanel(it, state.details[it.designation], it.designation in state.reading, snap) } }
+                    item {
+                        sys.bodies.getOrNull(i)?.let {
+                            BodyPanel(it, state.details[it.designation], it.designation in state.reading, snap)
+                            Row(Modifier.padding(top = 8.dp)) { Button("TRAVEL HERE ›", "travel-${it.designation}") { onTravel(it.designation, !sys.scanned) } }
+                        }
+                    }
                     item { SystemPanel(sys) }
                 }
             }

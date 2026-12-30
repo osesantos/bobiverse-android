@@ -51,10 +51,10 @@ class ScreensTest {
     @Test
     fun starmapListsStarsNearestFirstAndOpensExploredOnes() {
         var opened = ""
-        compose.setContent { BobTheme { StarmapScreen(snap, now) { opened = it } } }
+        compose.setContent { BobTheme { StarmapScreen(snap, now, onOpenSystem = { opened = it }) } }
         compose.onNodeWithText("   1.3 ly").assertIsDisplayed()
         compose.onNodeWithText(" KENUEL").performClick()
-        compose.onNodeWithText("uncharted · scan it when you arrive").assertIsDisplayed()
+        compose.onNodeWithText("uncharted · scan it when you arrive", substring = true).assertIsDisplayed()
         compose.onNodeWithText(" FAR").performClick()
         compose.onNodeWithTag("open-FAR").performClick()
         check(opened == "FAR") { "explored stars should open their system, got $opened" }

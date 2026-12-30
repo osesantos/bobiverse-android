@@ -65,11 +65,19 @@ fun AppRoot(state: UiState, vm: MainViewModel, now: Instant = rememberNow()) {
                 val sys = state.system
                 if (sys != null) {
                     BackHandler(onBack = vm::closeSystem)
-                    SystemScreen(sys, state.snapshot, now, vm::closeSystem)
+                    SystemScreen(sys, state.snapshot, now, vm::closeSystem) { body, unscanned ->
+                        vm.openCommands(travelMenu(vm.catalogue, state.snapshot, body, scanStar = if (unscanned) sys.star else ""))
+                    }
                 } else when (station) {
                     Station.BRIDGE -> BridgeScreen(state, now, vm::signOut)
-                    Station.FLEET -> FleetScreen(state.snapshot, now)
-                    Station.STARMAP -> StarmapScreen(state.snapshot, now, vm::openSystem)
+                    Station.FLEET -> FleetScreen(
+                        state.snapshot, now,
+                        onReplicant = { vm.openCommands(replicantMenu(vm.catalogue, state.snapshot, it)) },
+                        onDevice = { vm.openCommands(deviceMenu(vm.catalogue, state.snapshot, it)) },
+                    )
+                    Station.STARMAP -> StarmapScreen(state.snapshot, now, vm::openSystem) { star, dist ->
+                        vm.openCommands(travelMenu(vm.catalogue, state.snapshot, star, dist))
+                    }
                     Station.COMMS -> CommsScreen(state.snapshot)
                 }
             }
@@ -77,6 +85,18 @@ fun AppRoot(state: UiState, vm: MainViewModel, now: Instant = rememberNow()) {
                 station = it
                 vm.closeSystem()
             }
+        }
+        state.cmd?.let { CommandSheet(it, vm) }
+        if (state.flash.isNotEmpty()) {
+            androidx.compose.runtime.LaunchedEffect(state.flash) {
+                delay(3_000)
+                vm.clearFlash()
+            }
+            Text(
+                "✔ ${state.flash}", Modifier.align(Alignment.BottomCenter).padding(bottom = 64.dp).background(Pal.Panel, RoundedCornerShape(6.dp))
+                    .padding(horizontal = 12.dp, vertical = 6.dp).testTag("flash"),
+                style = Mono.copy(color = Pal.Green),
+            )
         }
         state.banner?.let { a ->
             Row(

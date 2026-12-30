@@ -44,7 +44,7 @@ import com.osesantos.bobiverse.data.starList
 import java.time.Instant
 
 @Composable
-fun StarmapScreen(s: Snapshot, now: Instant, onOpenSystem: (String) -> Unit) {
+fun StarmapScreen(s: Snapshot, now: Instant, onOpenSystem: (String) -> Unit, onTravel: (String, String) -> Unit = { _, _ -> }) {
     val rows = starList(s.stars, referenceStar(s.replicants.firstOrNull()))
     var selected by rememberSaveable { mutableStateOf("") }
     val target = selected.ifEmpty { rows.firstOrNull()?.star?.designation.orEmpty() }
@@ -69,16 +69,24 @@ fun StarmapScreen(s: Snapshot, now: Instant, onOpenSystem: (String) -> Unit) {
                             style = Mono.copy(color = Pal.Blue, fontSize = 12.sp),
                         )
                     }
-                    if (on && (st.explored || st.visited)) Text(
-                        "OPEN SYSTEM ›", Modifier.padding(start = 24.dp, bottom = 6.dp).border(1.dp, Pal.Primary, RoundedCornerShape(4.dp))
-                            .clickable { onOpenSystem(st.designation) }.padding(horizontal = 10.dp, vertical = 4.dp).testTag("open-${st.designation}"),
-                        style = Mono.copy(color = Pal.Primary, fontWeight = FontWeight.Bold),
-                    ) else if (on) Text("uncharted · scan it when you arrive", Modifier.padding(start = 24.dp, bottom = 6.dp), style = Mono.copy(color = Pal.Muted, fontSize = 12.sp))
+                    if (on) Row(Modifier.padding(start = 24.dp, bottom = 6.dp)) {
+                        if (st.explored || st.visited) Button("OPEN SYSTEM ›", "open-${st.designation}") { onOpenSystem(st.designation) }
+                        else Text("uncharted · scan it when you arrive  ", Modifier.padding(top = 4.dp), style = Mono.copy(color = Pal.Muted, fontSize = 12.sp))
+                        if (row.dist > 0) Button("TRAVEL HERE ›", "travel-${st.designation}") { onTravel(st.designation, "%.1f ly".format(row.dist)) }
+                    }
                 }
             }
         }
     }
 }
+
+/** A small outlined HUD button. */
+@Composable
+fun Button(label: String, tag: String, onClick: () -> Unit) = Text(
+    label, Modifier.padding(end = 8.dp).border(1.dp, Pal.Primary, RoundedCornerShape(4.dp)).clickable(onClick = onClick)
+        .padding(horizontal = 10.dp, vertical = 4.dp).testTag(tag),
+    style = Mono.copy(color = Pal.Primary, fontWeight = FontWeight.Bold),
+)
 
 private fun glyph(s: Star) = when {
     s.visited -> "◉"

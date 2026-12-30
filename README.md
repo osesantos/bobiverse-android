@@ -1,6 +1,6 @@
 # Bobiverse (Android)
 
-A standalone, read-only companion for [Replicant Space](https://replicant.space): your fleet, the galaxy and
+A standalone companion for [Replicant Space](https://replicant.space): your fleet, the galaxy and
 the event feed on your phone, in the look of [bobctl](https://github.com/osesantos/bobiverse), the terminal
 command center it is ported from.
 
@@ -12,6 +12,25 @@ command center it is ported from.
 | **COMMS** | The newest events as sentences; tap one for its full details. |
 | **SYSTEM** | The orbit line (log scale), every body's details loaded on open: facts, resources, sites, devices and stock there. |
 
+## Commands
+
+Tap **⋯** on a vessel or device in FLEET, or **TRAVEL HERE** on a star (STARMAP) or a body (SYSTEM). The phone
+sends the same commands as bobctl, built from the same catalogue: `app/src/main/assets/commands.json` is
+bobctl's `internal/commands/testdata/commands.json`. To pick up new commands, regenerate it in bobctl
+(`go test ./internal/commands -run Golden -update`) and copy it here; a test checks every example request.
+
+| Today | Commands |
+|---|---|
+| Vessel | `travel` (to a body or another star), `scan` |
+| Device | `deploy`, `stow`, `recall`, `start_mining`, `retarget`, `deactivate`, `travel`, `scan`, `search`, `repair` (only those its `available_commands` lists) |
+
+The same safety rules as bobctl: **safe** commands show the exact request and wait for one confirm; **costly**
+ones run the game's dry run first and show it; **irreversible** ones need the target code typed. A command is
+sent once, never retried (not even a silent reconnect), and a double tap cannot send it twice. Commands go
+through their own budget (50 a minute, bursts of 3); a 429 pauses them until Retry-After.
+
+AMI controllers, missions and transport, and printing come in later milestones.
+
 ## Alerts
 
 While the app is open, these raise a banner and land in BRIDGE's alert list: impact warnings, device trouble
@@ -22,7 +41,7 @@ There is no background work: when the app is not visible it makes no requests at
 
 ## Safety
 
-- **Read-only.** It never sends a command.
+- **Commands only on purpose**: every send passes a review screen; see Commands.
 - **Your API key** is encrypted with an AES key held by the Android Keystore; only the ciphertext is stored,
   and it is excluded from backups and device transfers. It is never logged.
 - **Rate limits.** Every read shares one budget: 100 a minute (the API allows 120), bursts of 10. A 429 pauses

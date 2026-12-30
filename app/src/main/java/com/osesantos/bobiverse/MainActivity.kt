@@ -21,7 +21,7 @@ import kotlinx.coroutines.launch
 class MainActivity : ComponentActivity() {
     private val vm: MainViewModel by viewModels {
         viewModelFactory {
-            initializer { (application as BobiverseApp).container.let { MainViewModel(it.feed, it.api, it.tokens) } }
+            initializer { (application as BobiverseApp).container.let { MainViewModel(it.feed, it.api, it.tokens, it.catalogue, it.actions) } }
         }
     }
 

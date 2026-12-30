@@ -56,6 +56,11 @@ fun TaskLine(task: Task?, now: Instant) {
     }
 }
 
+/** The ⋯ button that opens a unit's commands, bobctl's `a`. */
+@Composable
+fun Actions(tag: String, onClick: () -> Unit) =
+    Text(" ⋯ ", Modifier.clickable(onClick = onClick).padding(horizontal = 6.dp).testTag(tag), style = Mono.copy(color = Pal.Primary, fontWeight = FontWeight.Bold))
+
 fun ago(now: Instant, t: Instant?): String = t?.let { duration(Duration.between(it, now).seconds.coerceAtLeast(0)) }.orEmpty()
 
 @Composable
@@ -121,7 +126,7 @@ private fun VesselCard(r: Replicant, s: Snapshot, now: Instant) = Column(Modifie
 }
 
 @Composable
-fun FleetScreen(s: Snapshot, now: Instant) {
+fun FleetScreen(s: Snapshot, now: Instant, onReplicant: (String) -> Unit = {}, onDevice: (String) -> Unit = {}) {
     var open by rememberSaveable { mutableStateOf(s.replicants.firstOrNull()?.code.orEmpty()) }
     LazyColumn(Modifier.fillMaxSize().testTag("fleet")) {
         s.replicants.forEach { r ->
@@ -131,8 +136,9 @@ fun FleetScreen(s: Snapshot, now: Instant) {
                         Text("${r.activity.glyph} ${r.activity.word}", style = Mono.copy(color = activityColor(r.activity)))
                         Spacer(Modifier.weight(1f))
                         Gauge(r.hull)
+                        Actions("vessel-${r.code}") { onReplicant(r.code) }
                     }
-                    if (open == r.code) r.devices.forEach { d -> DeviceRow(d, now) }
+                    if (open == r.code) r.devices.forEach { d -> DeviceRow(d, now) { onDevice(d.code) } }
                     else Text("${r.devices.size} devices · tap to open", style = Mono.copy(color = Pal.Muted, fontSize = 11.sp))
                 }
             }
@@ -141,12 +147,13 @@ fun FleetScreen(s: Snapshot, now: Instant) {
 }
 
 @Composable
-fun DeviceRow(d: Device, now: Instant) = Column(Modifier.fillMaxWidth().padding(vertical = 5.dp).testTag("device-${d.code}")) {
+fun DeviceRow(d: Device, now: Instant, onActions: () -> Unit = {}) = Column(Modifier.fillMaxWidth().padding(vertical = 5.dp).testTag("device-${d.code}")) {
     Row {
         Text("${d.activity.glyph} ", style = Mono.copy(color = activityColor(d.activity)))
         Text(d.code, style = Mono.copy(fontWeight = FontWeight.Bold))
         Text("  ${d.type.replace('_', ' ')}", Modifier.weight(1f), style = Mono, maxLines = 1, overflow = TextOverflow.Ellipsis)
         if (d.host) Text("⬢ host", style = Mono.copy(color = Pal.Primary))
+        if (!d.host) Actions("device-actions-${d.code}", onActions)
     }
     Row(Modifier.padding(start = 18.dp)) {
         Text(d.location.ifEmpty { "—" }, Modifier.weight(1f), style = Mono.copy(color = Pal.Muted, fontSize = 12.sp))

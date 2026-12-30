@@ -2,6 +2,8 @@ package com.osesantos.bobiverse.ui
 
 import com.osesantos.bobiverse.data.Api
 import com.osesantos.bobiverse.data.Budget
+import com.osesantos.bobiverse.data.Catalogue
+import com.osesantos.bobiverse.data.actionBudget
 import com.osesantos.bobiverse.data.Feed
 import com.osesantos.bobiverse.data.JsonCache
 import com.osesantos.bobiverse.data.MemoryTokenStore
@@ -42,6 +44,8 @@ class MainViewModelTest {
     private lateinit var server: MockWebServer
     private val paths: MutableList<String> = Collections.synchronizedList(mutableListOf())
     private var events = mutableListOf<JsonObject>()
+    private val posts: MutableList<Pair<String, String>> = Collections.synchronizedList(mutableListOf())
+    private var postStatus = 200
 
     private fun res(name: String) = javaClass.classLoader!!.getResource(name)!!.readText()
     private val fixtures = json.parseToJsonElement(res("fixtures/bobctl-live.json")).obj()
@@ -53,6 +57,10 @@ class MainViewModelTest {
         server.dispatcher = object : Dispatcher() {
             override fun dispatch(request: RecordedRequest): MockResponse {
                 val path = request.url.encodedPath
+                if (request.method == "POST") {
+                    posts += path to request.body!!.utf8()
+                    return MockResponse(code = postStatus, body = if (postStatus == 200) """{"status":"ok"}""" else """{"error":"Insufficient conductive resource"}""")
+                }
                 paths += path
                 val body = when {
                     path == "/v1/events" -> JsonObject(mapOf("events" to JsonArray(events))).toString()
@@ -74,7 +82,7 @@ class MainViewModelTest {
 
     private fun vm(): MainViewModel {
         val api = Api(server.url("/").toString(), guardedClient(), { "tok" }, Budget(System::currentTimeMillis), JsonCache(File(tmp.root, "cache"), System::currentTimeMillis))
-        return MainViewModel(Feed(api, StarMemory(File(tmp.root, "stars.json"))), api, MemoryTokenStore("tok"))
+        return MainViewModel(Feed(api, StarMemory(File(tmp.root, "stars.json"))), api, MemoryTokenStore("tok"), Catalogue.parse(File("src/main/assets/commands.json").readText()), actionBudget(System::currentTimeMillis))
     }
 
     private fun event(id: String, name: String, payload: String = "{}") =
@@ -119,5 +127,91 @@ class MainViewModelTest {
         assertEquals("impact warning at CORJORYX-2", v.state.value.banner!!.text)
         v.dismissBanner()
         assertNull(v.state.value.banner)
+    }
+
+    private suspend fun ready(): MainViewModel = vm().also { it.refreshOnce() }
+
+    private fun MainViewModel.cmd() = state.value.cmd!!
+
+    @Test
+    fun aSafeCommandIsSentOnceAndRefreshesWhatItChanged() = runBlocking {
+        val v = ready()
+        v.openCommands(deviceMenu(v.catalogue, v.state.value.snapshot, "A1B2C3D4"))
+        assertEquals("the menu offers only what the device can do", listOf("retarget", "deactivate"), v.cmd().entries.map { it.spec.name })
+        v.pick(v.cmd().entries.first { it.spec.name == "deactivate" }).join()
+        assertEquals(Stage.REVIEW, v.cmd().stage)
+        assertTrue(v.cmd().canSend)
+        assertTrue("the cached device list is there before the send", File(tmp.root, "cache/devices.json").exists())
+        v.send().join()
+        assertEquals(listOf("/v1/devices/A1B2C3D4" to """{"command":"deactivate"}"""), posts.toList())
+        assertEquals(Stage.DONE, v.cmd().stage)
+        assertEquals("deactivate sent to mining drone A1B2C3D4", v.state.value.flash)
+        assertTrue("the send drops and re-reads the device list", paths.count { it == "/v1/devices" } >= 2)
+    }
+
+    @Test
+    fun aCostlyCommandShowsItsDryRunBeforeItCanBeSent() = runBlocking {
+        val v = ready()
+        v.openCommands(travelMenu(v.catalogue, v.state.value.snapshot, "SOL-4"))
+        val vessel = v.cmd().entries.first { it.spec.scope == "replicant" }
+        v.pick(vessel).join()
+        assertEquals("SOL-4", v.cmd().args["destination"])
+        v.toReview().join()
+        assertEquals("the dry run goes first", listOf("/v1/replicants/57F0F6C8/travel" to """{"destination":"SOL-4","dry_run":true}"""), posts.toList())
+        assertTrue(v.cmd().preview.contains("ok"))
+        v.send().join()
+        assertEquals("""{"destination":"SOL-4"}""", posts.last().second)
+        assertEquals(2, posts.size)
+    }
+
+    @Test
+    fun aDoubleTapSendsOnce() = runBlocking {
+        val v = ready()
+        v.openCommands(deviceMenu(v.catalogue, v.state.value.snapshot, "A1B2C3D4"))
+        v.pick(v.cmd().entries.first { it.spec.name == "deactivate" }).join()
+        val a = v.send()
+        val b = v.send()
+        a.join()
+        b.join()
+        assertEquals(1, posts.size)
+    }
+
+    @Test
+    fun anIrreversibleCommandNeedsTheTargetTyped() = runBlocking {
+        val v = ready()
+        val menu = deviceMenu(v.catalogue, v.state.value.snapshot, "A1B2C3D4")!!
+        val risky = menu.entries.first { it.spec.name == "deactivate" }.let { it.copy(spec = it.spec.copy(tier = "irreversible")) }
+        v.openCommands(menu.copy(entries = listOf(risky)))
+        v.pick(risky).join()
+        v.send("A1B2").join()
+        assertTrue(posts.isEmpty())
+        assertEquals("type A1B2C3D4 to confirm", v.cmd().error)
+        v.send("A1B2C3D4").join()
+        assertEquals(1, posts.size)
+    }
+
+    @Test
+    fun aFailedSendShowsTheReasonAndIsNotRetried() = runBlocking {
+        val v = ready()
+        postStatus = 500
+        v.openCommands(deviceMenu(v.catalogue, v.state.value.snapshot, "A1B2C3D4"))
+        v.pick(v.cmd().entries.first { it.spec.name == "deactivate" }).join()
+        v.send().join()
+        assertEquals(1, posts.size)
+        assertEquals("500 Insufficient conductive resource", v.cmd().error)
+        assertEquals("", v.state.value.flash)
+    }
+
+    @Test
+    fun badAmountsStayInTheForm() = runBlocking {
+        val v = ready()
+        v.openCommands(deviceMenu(v.catalogue, v.state.value.snapshot, "A1B2C3D4"))
+        v.pick(v.cmd().entries.first { it.spec.name == "retarget" }).join()
+        assertEquals("resources are offered as choices, the first picked", "structural", v.cmd().args["resource_type"])
+        v.setArg("resource_type", "gold")
+        v.toReview().join()
+        assertEquals(Stage.FORM, v.cmd().stage)
+        assertEquals("unknown resource \"gold\"", v.cmd().error)
+        assertTrue(posts.isEmpty())
     }
 }
