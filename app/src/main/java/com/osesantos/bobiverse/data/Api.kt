@@ -4,9 +4,15 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonElement
 import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.util.concurrent.atomic.AtomicInteger
+
+/** The action budget: 50 commands a minute (the API allows 60), bursts of 3, as bobctl. */
+fun actionBudget(now: () -> Long, sleep: suspend (Long) -> Unit = { kotlinx.coroutines.delay(it) }) =
+    Budget(now, sleep, intervalMs = 1_200, burst = 3)
 
 /** Cache lifetimes, the same as bobctl's. */
 object Ttl {
@@ -59,6 +65,40 @@ class Api(
     }
 
     fun invalidate(vararg keys: String) = keys.forEach(cache::delete)
+
+    /** Posts never retry, not even OkHttp's silent reconnect: a command reaches the game at most once. */
+    private val once by lazy { http.newBuilder().retryOnConnectionFailure(false).build() }
+
+    /**
+     * Sends a command once through the [actions] budget. Any failure is returned as text and never retried;
+     * a 429 pauses every action until its Retry-After.
+     */
+    suspend fun post(req: CommandRequest, actions: Budget): Fetched = try {
+        actions.acquire()
+        withContext(Dispatchers.IO) {
+            val r = Request.Builder().url(baseUrl.trimEnd('/') + req.path)
+                .header("Authorization", "Bearer ${token().orEmpty()}")
+                .post(req.body.toString().toRequestBody("application/json".toMediaType()))
+                .build()
+            calls.incrementAndGet()
+            once.newCall(r).execute().use { resp ->
+                val body = resp.body.string()
+                val parsed = runCatching { json.parseToJsonElement(body) }.getOrNull()
+                when {
+                    resp.code == 429 -> {
+                        actions.pause(resp.header("Retry-After")?.toLongOrNull() ?: 60)
+                        Fetched(parsed, "rate limited by the API; actions paused")
+                    }
+                    !resp.isSuccessful -> Fetched(parsed, "${resp.code} " + parsed.obj().let { it.str("error").ifEmpty { it.str("message") } }.ifEmpty { resp.message })
+                    else -> Fetched(parsed ?: EMPTY)
+                }
+            }
+        }
+    } catch (e: RateLimited) {
+        Fetched(null, e.message)
+    } catch (e: java.io.IOException) {
+        Fetched(null, "network: ${e.message} (not retried; check the game before sending again)")
+    }
 
     private fun call(path: String, query: Map<String, String>): String {
         val url = (baseUrl.trimEnd('/') + path).toHttpUrl().newBuilder()

@@ -81,3 +81,65 @@ class ApiTest {
         assertTrue("100 more reads take about a minute", slept.sum() in 59_000L..61_000L)
     }
 }
+
+class ApiPostTest {
+    @get:Rule
+    val tmp = TemporaryFolder()
+
+    private lateinit var server: MockWebServer
+    private var now = 1_000_000L
+
+    @Before
+    fun setUp() {
+        server = MockWebServer()
+        server.start()
+    }
+
+    @After
+    fun tearDown() = server.close()
+
+    private val req = CommandRequest("POST", "/v1/devices/A1B2C3D4", json.parseToJsonElement("""{"command":"stow"}""").obj())
+
+    private fun api() = Api(server.url("/").toString(), guardedClient(), { "tok" }, Budget({ now }), JsonCache(tmp.root, { now }))
+
+    @Test
+    fun aCommandIsSentOnceWithItsBody() = runTest {
+        server.enqueue(MockResponse(body = """{"status":"stowed"}"""))
+        val f = api().post(req, actionBudget({ now }, { now += it }))
+        assertNull(f.error)
+        val r = server.takeRequest()
+        assertEquals("POST", r.method)
+        assertEquals("""{"command":"stow"}""", r.body?.utf8())
+        assertEquals("Bearer tok", r.headers["Authorization"])
+    }
+
+    @Test
+    fun aFailedSendIsNeverRetried() = runTest {
+        server.enqueue(MockResponse(code = 500, body = """{"error":"Insufficient conductive resource"}"""))
+        server.enqueue(MockResponse(body = "{}"))
+        val f = api().post(req, actionBudget({ now }, { now += it }))
+        assertEquals("500 Insufficient conductive resource", f.error)
+        assertEquals(1, server.requestCount)
+    }
+
+    @Test
+    fun a429PausesActionsUntilRetryAfter() = runTest {
+        server.enqueue(MockResponse.Builder().code(429).addHeader("Retry-After", "20").body("{}").build())
+        val actions = actionBudget({ now }, { now += it })
+        val a = api()
+        assertTrue(a.post(req, actions).error!!.contains("rate limited"))
+        now += 5_000
+        assertTrue("no command may be sent while paused", a.post(req, actions).error!!.contains("rate limited"))
+        assertEquals(1, server.requestCount)
+    }
+
+    @Test
+    fun actionsAreSpacedUnderFiftyAMinute() = runTest {
+        val slept = mutableListOf<Long>()
+        val b = actionBudget({ now }, { slept += it; now += it })
+        repeat(3) { b.acquire() }
+        assertTrue(slept.isEmpty())
+        repeat(50) { b.acquire() }
+        assertTrue("50 more actions take about a minute", slept.sum() in 59_000L..61_000L)
+    }
+}
