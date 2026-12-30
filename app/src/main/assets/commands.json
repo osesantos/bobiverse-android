@@ -1098,6 +1098,169 @@
       "args": []
     },
     {
+      "name": "detect_object",
+      "title": "detect_object",
+      "summary": "Search the Kuiper belt for objects (about 1 hour; found ones stay 24 hours)",
+      "scope": "device",
+      "tier": "safe",
+      "invalidates": [
+        "devices",
+        "events",
+        "replicants/{replicant}"
+      ],
+      "args": []
+    },
+    {
+      "name": "detonate",
+      "title": "detonate",
+      "summary": "Fire this vector charge: launch a Kuiper object at a planet or moon (consumed)",
+      "scope": "device",
+      "tier": "irreversible",
+      "invalidates": [
+        "devices",
+        "events",
+        "replicants/{replicant}"
+      ],
+      "args": [
+        {
+          "name": "target",
+          "kind": "text",
+          "required": true,
+          "hint": "DELTA-KUIPER-001"
+        },
+        {
+          "name": "destination",
+          "kind": "place",
+          "required": true
+        }
+      ]
+    },
+    {
+      "name": "set_strength",
+      "title": "set_strength",
+      "summary": "Set a terraforming device's strength (0 to 1)",
+      "scope": "device",
+      "tier": "safe",
+      "types": [
+        "orbital_mirror",
+        "thermal_lance",
+        "orbital_shade",
+        "cryo_disperser",
+        "atmo_processor",
+        "gas_separator",
+        "filtration_array",
+        "aquifer_tap",
+        "bio_seeder",
+        "harmonic_dampener"
+      ],
+      "method": "PATCH",
+      "path": "/v1/devices/{code}",
+      "invalidates": [
+        "devices",
+        "events",
+        "replicants/{replicant}"
+      ],
+      "args": [
+        {
+          "name": "strength",
+          "kind": "number",
+          "required": true,
+          "hint": "0.75",
+          "key": "configuration.settings.strength"
+        }
+      ]
+    },
+    {
+      "name": "set_direction",
+      "title": "set_direction",
+      "summary": "Run a reversible terraformer forwards or in reverse",
+      "scope": "device",
+      "tier": "safe",
+      "types": [
+        "atmo_processor",
+        "gas_separator",
+        "aquifer_tap"
+      ],
+      "method": "PATCH",
+      "path": "/v1/devices/{code}",
+      "invalidates": [
+        "devices",
+        "events",
+        "replicants/{replicant}"
+      ],
+      "args": [
+        {
+          "name": "direction",
+          "kind": "text",
+          "required": true,
+          "key": "configuration.settings.direction",
+          "choices": [
+            "increase",
+            "decrease"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "propulsor_mode",
+      "title": "propulsor_mode",
+      "summary": "Divert the asteroid, or speed it up or slow it down",
+      "scope": "device",
+      "tier": "safe",
+      "types": [
+        "propulsor"
+      ],
+      "method": "PATCH",
+      "path": "/v1/devices/{code}",
+      "invalidates": [
+        "devices",
+        "events",
+        "replicants/{replicant}"
+      ],
+      "args": [
+        {
+          "name": "direction",
+          "kind": "text",
+          "required": true,
+          "key": "configuration.settings.direction",
+          "choices": [
+            "diversion",
+            "increase",
+            "decrease"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "deflector_angle",
+      "title": "deflector_angle",
+      "summary": "Steepen or shallow the asteroid's approach",
+      "scope": "device",
+      "tier": "safe",
+      "types": [
+        "trajectory_deflector"
+      ],
+      "method": "PATCH",
+      "path": "/v1/devices/{code}",
+      "invalidates": [
+        "devices",
+        "events",
+        "replicants/{replicant}"
+      ],
+      "args": [
+        {
+          "name": "direction",
+          "kind": "text",
+          "required": true,
+          "key": "configuration.settings.direction",
+          "choices": [
+            "steepen",
+            "shallow"
+          ]
+        }
+      ]
+    },
+    {
       "name": "resolve",
       "title": "resolve",
       "summary": "Hand over the requirements and complete the event",
@@ -1982,6 +2145,107 @@
     },
     {
       "command": 55,
+      "target": "57F0F6C8",
+      "args": {},
+      "request": {
+        "method": "POST",
+        "path": "/v1/devices/57F0F6C8",
+        "body": {
+          "command": "detect_object"
+        }
+      }
+    },
+    {
+      "command": 56,
+      "target": "57F0F6C8",
+      "args": {
+        "destination": "SOL-BELT-1",
+        "target": "SOL-BELT-1"
+      },
+      "request": {
+        "method": "POST",
+        "path": "/v1/devices/57F0F6C8",
+        "body": {
+          "command": "detonate",
+          "destination": "SOL-BELT-1",
+          "target": "SOL-BELT-1"
+        }
+      }
+    },
+    {
+      "command": 57,
+      "target": "57F0F6C8",
+      "args": {
+        "strength": "3"
+      },
+      "request": {
+        "method": "PATCH",
+        "path": "/v1/devices/57F0F6C8",
+        "body": {
+          "configuration": {
+            "settings": {
+              "strength": 3
+            }
+          }
+        }
+      }
+    },
+    {
+      "command": 58,
+      "target": "57F0F6C8",
+      "args": {
+        "direction": "increase"
+      },
+      "request": {
+        "method": "PATCH",
+        "path": "/v1/devices/57F0F6C8",
+        "body": {
+          "configuration": {
+            "settings": {
+              "direction": "increase"
+            }
+          }
+        }
+      }
+    },
+    {
+      "command": 59,
+      "target": "57F0F6C8",
+      "args": {
+        "direction": "diversion"
+      },
+      "request": {
+        "method": "PATCH",
+        "path": "/v1/devices/57F0F6C8",
+        "body": {
+          "configuration": {
+            "settings": {
+              "direction": "diversion"
+            }
+          }
+        }
+      }
+    },
+    {
+      "command": 60,
+      "target": "57F0F6C8",
+      "args": {
+        "direction": "steepen"
+      },
+      "request": {
+        "method": "PATCH",
+        "path": "/v1/devices/57F0F6C8",
+        "body": {
+          "configuration": {
+            "settings": {
+              "direction": "steepen"
+            }
+          }
+        }
+      }
+    },
+    {
+      "command": 61,
       "target": "SOL-2/SOL-2-EVT-001",
       "args": {},
       "request": {
@@ -1991,7 +2255,7 @@
       }
     },
     {
-      "command": 56,
+      "command": 62,
       "target": "57F0F6C8",
       "args": {},
       "request": {

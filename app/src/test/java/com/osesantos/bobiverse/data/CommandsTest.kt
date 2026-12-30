@@ -55,7 +55,7 @@ class CommandsTest {
         val titles = catalogue.forDevice("ami_mining_controller", listOf("set_directive", "launch")).map { it.title }
         assertTrue("directive gather_evenly" in titles && "launch" in titles && "directive delivery" !in titles)
         assertEquals(listOf("directive patrol"), catalogue.forDevice("maintenance_drone", listOf("set_directive")).map { it.title })
-        assertEquals(listOf("retarget"), catalogue.forDevice("mining_drone", listOf("retarget", "detonate")).map { it.title })
+        assertEquals(listOf("retarget"), catalogue.forDevice("mining_drone", listOf("retarget", "self_destruct")).map { it.title })
     }
 
     @Test
@@ -81,6 +81,6 @@ class CommandsTest {
         assertEquals(listOf("retrieve"), catalogue.forDevice("equipment_locker", emptyList()).map { it.name })
         val e = assertThrows(CommandError::class.java) { catalogue.find("device", "dequeue_print").build("AF01", mapOf("index" to "first")) }
         assertEquals("index must be a number, got \"first\"", e.message)
-        assertEquals("exactly bobctl's 10 irreversible commands", 10, catalogue.commands.count { it.tier == "irreversible" })
+        assertEquals("exactly bobctl's 11 irreversible commands", 11, catalogue.commands.count { it.tier == "irreversible" })
     }
 }
