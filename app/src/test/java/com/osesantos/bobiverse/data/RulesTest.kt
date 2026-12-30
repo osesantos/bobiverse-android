@@ -115,7 +115,7 @@ class RulesTest {
             Event("6", "message.new"),
         )
         assertEquals(
-            setOf("locations/HELKLEUS-3", "locations/HELKLEUS-BELT-1", "systems/HELKLEUS", "locations/KENUEL-2", "systems/KENUEL"),
+            setOf("locations/HELKLEUS-3", "locations/HELKLEUS-BELT-1", "systems/HELKLEUS", "locations/KENUEL-2", "systems/KENUEL", "messages"),
             staleKeys(seen, events),
         )
         assertTrue("nothing on the first refresh: the cache is fresh then", staleKeys(null, events).isEmpty())
