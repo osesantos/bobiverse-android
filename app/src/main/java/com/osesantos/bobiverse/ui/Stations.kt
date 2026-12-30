@@ -351,7 +351,7 @@ fun categoryColor(c: String) = when (c) {
     else -> Pal.Primary
 }
 
-/** BobNet: channel chips, the relay's log newest at the bottom, and a line to say something on the open channel. */
+/** BobNet: channel chips, a line to say something on the open channel, then the relay's log newest on top (like the inbox). */
 @Composable
 fun BobnetChat(b: BobnetState?, now: Instant, onChannel: (String) -> Unit, onSay: (String, String) -> Unit) = Column(Modifier.fillMaxSize().testTag("bobnet")) {
     if (b == null) {
@@ -365,19 +365,6 @@ fun BobnetChat(b: BobnetState?, now: Instant, onChannel: (String) -> Unit, onSay
     Row(Modifier.horizontalScroll(rememberScrollState())) {
         (listOf("") + b.channels).forEach { c -> HudButton((if (b.channel == c) "▸ " else "") + c.ifEmpty { "ALL" }, "channel-${c.ifEmpty { "all" }}") { onChannel(c) } }
     }
-    if (b.error.isNotEmpty()) Text("✘ ${b.error}", style = Mono.copy(color = Pal.Red, fontSize = Small))
-    val shown = b.messages.orEmpty().filter { b.channel.isEmpty() || it.channel == b.channel }.reversed()
-    LazyColumn(Modifier.weight(1f), reverseLayout = false) {
-        if (b.messages == null) item { Text("◐ reading the relay's log…", style = Mono.copy(color = Pal.Muted)) }
-        else if (shown.isEmpty()) item { Text("quiet on ${b.channel.ifEmpty { "BobNet" }}", style = Mono.copy(color = Pal.Muted)) }
-        items(shown.size) { i ->
-            val m = shown[i]
-            Column(Modifier.padding(vertical = 3.dp)) {
-                Text("${m.from} · ${m.star}" + (if (b.channel.isEmpty()) " · ${m.channel}" else "") + " · ${ago(now, m.time)}", style = Mono.copy(color = Pal.Blue, fontSize = Small))
-                Text(m.text, style = Mono)
-            }
-        }
-    }
     var text by rememberSaveable { mutableStateOf("") }
     val channel = b.channel.ifEmpty { "#general" }
     Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
@@ -387,6 +374,19 @@ fun BobnetChat(b: BobnetState?, now: Instant, onChannel: (String) -> Unit, onSay
             if (text.isNotBlank()) {
                 onSay(channel, text.trim())
                 text = ""
+            }
+        }
+    }
+    if (b.error.isNotEmpty()) Text("✘ ${b.error}", style = Mono.copy(color = Pal.Red, fontSize = Small))
+    val shown = b.messages.orEmpty().filter { b.channel.isEmpty() || it.channel == b.channel }
+    LazyColumn(Modifier.weight(1f)) {
+        if (b.messages == null) item { Text("◐ reading the relay's log…", style = Mono.copy(color = Pal.Muted)) }
+        else if (shown.isEmpty()) item { Text("quiet on ${b.channel.ifEmpty { "BobNet" }}", style = Mono.copy(color = Pal.Muted)) }
+        items(shown.size) { i ->
+            val m = shown[i]
+            Column(Modifier.padding(vertical = 3.dp)) {
+                Text("${m.from} · ${m.star}" + (if (b.channel.isEmpty()) " · ${m.channel}" else "") + " · ${ago(now, m.time)}", style = Mono.copy(color = Pal.Blue, fontSize = Small))
+                Text(m.text, style = Mono)
             }
         }
     }

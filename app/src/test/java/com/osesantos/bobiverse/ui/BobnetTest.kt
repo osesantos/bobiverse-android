@@ -44,4 +44,12 @@ class BobnetTest {
         compose.setContent { BobTheme { BobnetChat(BobnetState(error = "BobNet needs an active FTL relay or system hub"), Instant.now(), {}) { _, _ -> } } }
         compose.onNodeWithText("BobNet needs an active FTL relay or system hub").assertExists()
     }
+
+    @Test
+    fun theNewestLineIsOnTopLikeTheInbox() {
+        compose.setContent { BobTheme { BobnetChat(BobnetState("SR9023C1", "", log), Instant.parse("2026-05-27T07:00:00Z"), {}) { _, _ -> } } }
+        val newer = compose.onNodeWithText("No, I'm not a teapot").fetchSemanticsNode().boundsInRoot.top
+        val older = compose.onNodeWithText("Drones for sale").fetchSemanticsNode().boundsInRoot.top
+        org.junit.Assert.assertTrue("newest first", newer < older)
+    }
 }
