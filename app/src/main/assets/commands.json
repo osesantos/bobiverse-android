@@ -421,7 +421,7 @@
         {
           "name": "priority",
           "kind": "resource_names",
-          "hint": "carbon, rares · blank: none",
+          "hint": "move first: carbon, rares · blank: all",
           "key": "configuration.priority"
         }
       ]
@@ -457,7 +457,7 @@
         {
           "name": "priority",
           "kind": "resource_names",
-          "hint": "carbon, rares · blank: none",
+          "hint": "move first: carbon, rares · blank: all",
           "key": "configuration.priority"
         }
       ]
@@ -486,7 +486,7 @@
         {
           "name": "priority",
           "kind": "resource_names",
-          "hint": "carbon, rares · blank: none",
+          "hint": "move first: carbon, rares · blank: all",
           "key": "configuration.priority"
         }
       ]
