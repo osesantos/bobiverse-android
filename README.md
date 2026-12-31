@@ -107,6 +107,8 @@ Fixes and FTL (before M8):
 - Places are picked with `< >` steppers: `location` and, on a planet, `lagrange` (L4 by default, `—` for the
   planet itself). A replicant's travel and the ferry route add a `system` row, starting at the current system and
   stepping out nearest first. Device travel, shuttle, delivery, consolidate, salvage and detonate stay in the system.
+- Every other pick (resource and site for mining, repair target, research topic, scenario, recall…) is the same
+  `name: < value >` stepper row. Device checklists (adopt/release), collect's amounts and free text stay as they are.
 - FTL: `activate` a relay at L4/L5, `link_slingshot` to an empty matrix here, teleport picks slingshots here (with
   their capacity against the 80% needed) and empty matrices elsewhere; transfer picks empty matrices here.
 - FLEET has a RELAY section per star with a relay or hub, listing your devices there to inspect and command.

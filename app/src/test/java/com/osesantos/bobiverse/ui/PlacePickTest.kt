@@ -70,4 +70,35 @@ class PlacePickTest {
         compose.onNodeWithTag("place-destination-system-next").assertIsDisplayed()
         assertTrue(compose.onAllNodes(androidx.compose.ui.test.hasTestTag("place-destination-lagrange-next")).fetchSemanticsNodes().isEmpty())
     }
+
+    @Test
+    fun startMiningStepsResourceAndSite() {
+        val mine = CommandSpec("start_mining", "start_mining", "", "device", "safe", args = listOf(ArgSpec("resource_type", "resource", true), ArgSpec("target", "site")))
+        val c = CmdState(
+            "x", emptyList(), Stage.FORM, CmdEntry(mine, "MD1", "drone"), args = mapOf("resource_type" to "structural"),
+            choices = mapOf("resource_type" to listOf(Choice("structural"), Choice("conductive")), "target" to listOf(Choice("", "any site"), Choice("SOL-4-SAL-1", "wreck"))),
+        )
+        val set = mutableListOf<String>()
+        compose.setContent { BobTheme { CommandBody(c, {}, { a, v -> set += "$a=$v" }, {}, {}, {}, {}) } }
+        compose.onNodeWithText("resource:").assertIsDisplayed()
+        compose.onNodeWithText("site:").assertIsDisplayed()
+        compose.onNodeWithText("any").assertIsDisplayed()
+        compose.onNodeWithTag("arg-resource_type-next").performClick()
+        compose.onNodeWithTag("arg-target-prev").performClick()
+        assertEquals(listOf("resource_type=conductive", "target=SOL-4-SAL-1"), set)
+    }
+
+    @Test
+    fun everyChoiceArgIsAStepperRow() {
+        val spec = CommandSpec("repair", "repair", "", "device", "safe", args = listOf(ArgSpec("target", "device_code", true), ArgSpec("recall", "bool", choices = listOf("yes", "no"))))
+        val c = CmdState("x", emptyList(), Stage.FORM, CmdEntry(spec, "M1", "drone"), args = mapOf("target" to "A1", "recall" to "yes"),
+            choices = mapOf("target" to listOf(Choice("A1", "mining drone · 28%"), Choice("B2")), "recall" to listOf(Choice("yes"), Choice("no"))))
+        val set = mutableListOf<String>()
+        compose.setContent { BobTheme { CommandBody(c, {}, { a, v -> set += "$a=$v" }, {}, {}, {}, {}) } }
+        compose.onNodeWithText("target:").assertIsDisplayed()
+        compose.onNodeWithText("mining drone · 28%").assertIsDisplayed()
+        compose.onNodeWithText("recall:").assertIsDisplayed()
+        compose.onNodeWithTag("arg-recall-next").performClick()
+        assertEquals(listOf("recall=no"), set)
+    }
 }

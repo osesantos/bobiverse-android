@@ -546,7 +546,9 @@ class MainViewModel(
                     .flatMap { feed.details(it.designation).first?.kuiper.orEmpty() }.map { Choice(it.designation, "${it.mass} ${it.composition}".trim()) }
                 e.spec.name == "research" && a.name == "topic" -> feed.research(e.target).first.orEmpty()
                     .map { Choice(it.topic, (if (it.completed) "✓ done · " else "") + it.title) }
-                a.kind == "site" && e.location.isNotEmpty() -> listOf(Choice("", "any site")) + feed.details(e.location).first?.sites.orEmpty().map { Choice(it.code, it.kind) }
+                // No known site keeps the field typed, as bobctl does, for a site the game has not listed.
+                a.kind == "site" && e.location.isNotEmpty() -> feed.details(e.location).first?.sites.orEmpty().map { Choice(it.code, it.kind) }
+                    .let { if (it.isEmpty()) it else listOf(Choice("", "any site")) + it }
                 a.kind == "device_list" -> s.replicants.flatMap { it.devices }.firstOrNull { it.code == e.target }?.let { ctl ->
                     fleetChoices(s, e.star, ctl, e.spec.name == "release").first.map { d -> Choice(d.code, d.type.replace('_', ' ') + " · " + d.activity.word + if (d.manager.isNotEmpty()) " · ↳ ${d.manager}" else "") }
                 }.orEmpty()

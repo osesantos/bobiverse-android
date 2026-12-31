@@ -84,24 +84,21 @@ fun CommandBody(
         Stage.FORM -> {
             Title(c)
             e!!.spec.args.forEach { a ->
-                Text(a.name + if (a.required) "" else "  (optional)", Modifier.padding(top = 10.dp, bottom = 4.dp), style = Mono.copy(color = Pal.Primary))
                 val opts = c.choices[a.name]
+                val stepped = (if (a.kind == "site") "site" else STEP_LABELS[a.name] ?: a.name.replace('_', ' '))
+                    .takeIf { opts != null && c.places[a.name] == null && a.kind != "device_list" && !(a.kind == "resource_list" && c.stock.isNotEmpty()) }
+                if (stepped == null) Text(a.name + if (a.required) "" else "  (optional)", Modifier.padding(top = 10.dp, bottom = 4.dp), style = Mono.copy(color = Pal.Primary))
                 val place = c.places[a.name]
-                if (place != null) PlaceRows(a.name, place, c.args[a.name].orEmpty(), onPlace)
+                if (stepped != null) {
+                    val cur = c.args[a.name].orEmpty()
+                    val blank = opts!!.firstOrNull { it.value.isEmpty() }?.label?.removeSuffix(" site") ?: "—"
+                    StepRow(stepped, "arg-${a.name}", cur.ifEmpty { blank }, opts.firstOrNull { it.value == cur }?.label?.takeIf { cur.isNotEmpty() && it != cur }.orEmpty()) { d ->
+                        onArg(a.name, opts.map { it.value }.step(cur, d))
+                    }
+                } else if (place != null) PlaceRows(a.name, place, c.args[a.name].orEmpty(), onPlace)
                 else if (a.kind == "resource_list" && c.stock.isNotEmpty()) StockRows(c, c.args[a.name].orEmpty()) { onArg(a.name, it) }
                 else if (a.kind == "device_list" && opts != null) Checklist(opts, c.args[a.name].orEmpty()) { onArg(a.name, it) }
-                else if (opts != null) FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    opts.forEach { o ->
-                        val on = c.args[a.name].orEmpty() == o.value
-                        Column(
-                            Modifier.border(1.dp, if (on) Pal.Primary else Pal.Border, RoundedCornerShape(6.dp)).clickable { onArg(a.name, o.value) }
-                                .heightIn(min = 48.dp).padding(horizontal = 12.dp, vertical = 8.dp).testTag("choice-${a.name}-${o.value}"),
-                        ) {
-                            Text(o.value.ifEmpty { o.label }, style = Mono.copy(color = if (on) Pal.Primary else Pal.Fg, fontWeight = if (on) FontWeight.Bold else FontWeight.Normal))
-                            if (o.value.isNotEmpty() && o.label != o.value) Text(o.label, style = Mono.copy(color = Pal.Muted, fontSize = Tiny))
-                        }
-                    }
-                } else OutlinedTextField(
+                else OutlinedTextField(
                     c.args[a.name].orEmpty(), { onArg(a.name, it) }, Modifier.fillMaxWidth().testTag("arg-${a.name}"), singleLine = true, textStyle = Mono,
                     placeholder = { Text(a.hint, style = Mono.copy(color = Pal.Muted)) },
                     colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = Pal.Primary, unfocusedBorderColor = Pal.Border, cursorColor = Pal.Primary),
@@ -183,20 +180,27 @@ private fun StockRows(c: CmdState, value: String, onChange: (String) -> Unit) = 
     Text("total $total" + if (c.free >= 0) " · ${c.free - total} free" else "", style = Mono.copy(color = Pal.Muted))
 }
 
+/** Short labels for choice args drawn as stepper rows ("resource: < carbon >"); others use their name. */
+private val STEP_LABELS = mapOf("resource_type" to "resource", "replicant_code" to "replicant", "device_type" to "device")
+
+/** One "label: < value >" row; [tag]-prev and [tag]-next step it. */
+@Composable
+private fun StepRow(label: String, tag: String, shown: String, note: String, onStep: (Int) -> Unit) = Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+    Text("$label:", Modifier.width(LabelW), style = Mono.copy(color = Pal.Muted))
+    Text("<", Modifier.tap("$tag-prev") { onStep(-1) }, style = Mono.copy(color = Pal.Primary, fontWeight = FontWeight.Bold))
+    Column(Modifier.weight(1f).testTag(tag), horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
+        Text(shown, style = Mono.copy(fontWeight = FontWeight.Bold))
+        if (note.isNotEmpty()) Text(note, style = Mono.copy(color = Pal.Muted, fontSize = Tiny))
+    }
+    Text(">", Modifier.tap("$tag-next") { onStep(1) }, style = Mono.copy(color = Pal.Primary, fontWeight = FontWeight.Bold))
+}
+
 /** A place as steppers: system (galaxy only), location, and lagrange when the location is a planet. */
 @Composable
 private fun PlaceRows(arg: String, p: PlacePick, value: String, onStep: (String, String, Int) -> Unit) = Column {
     val (loc, lag) = splitPlace(value)
     @Composable
-    fun row(part: String, shown: String, note: String) = Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-        Text("$part:", Modifier.width(LabelW), style = Mono.copy(color = Pal.Muted))
-        Text("<", Modifier.tap("place-$arg-$part-prev") { onStep(arg, part, -1) }, style = Mono.copy(color = Pal.Primary, fontWeight = FontWeight.Bold))
-        Column(Modifier.weight(1f).testTag("place-$arg-$part"), horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
-            Text(shown, style = Mono.copy(fontWeight = FontWeight.Bold))
-            if (note.isNotEmpty()) Text(note, style = Mono.copy(color = Pal.Muted, fontSize = Tiny))
-        }
-        Text(">", Modifier.tap("place-$arg-$part-next") { onStep(arg, part, 1) }, style = Mono.copy(color = Pal.Primary, fontWeight = FontWeight.Bold))
-    }
+    fun row(part: String, shown: String, note: String) = StepRow(part, "place-$arg-$part", shown, note) { onStep(arg, part, it) }
     if (p.galaxy) row("system", p.system, p.systems.firstOrNull { it.value == p.system }?.label?.takeIf { it != p.system }.orEmpty())
     if (p.locations.isEmpty()) Text("◐ loading locations…", style = Mono.copy(color = Pal.Muted, fontSize = Small))
     else row("location", loc, p.locations.firstOrNull { it.value == loc }?.label?.takeIf { it != loc }.orEmpty())
