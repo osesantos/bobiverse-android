@@ -22,6 +22,8 @@ data class Body(
     /** Resource and level from the system scan, such as "structural" to "high". */
     val resources: List<Pair<String, String>> = emptyList(),
     val salvage: Int = 0,
+    /** Salvage site designations the API names, such as "SOL-4-SAL-1". */
+    val salvageSites: List<String> = emptyList(),
     /** Inbound asteroids and launched rocks (system_objects). */
     val obj: SpaceObject? = null,
 )
@@ -102,6 +104,7 @@ fun systemFrom(star: String, r: JsonObject): StarSystem {
             it.str("designation"), BodyKind.PLANET, it.str("type"), it.num("orbital_distance_au") ?: 0.0, name = it.str("name"),
             moons = it.num("moon_count")?.toInt() ?: 0, habitable = it.bool("in_habitable_zone"), scanned = it.bool("scanned"),
             salvage = it.arr("salvage").size,
+            salvageSites = it.arr("salvage").mapNotNull { e -> ((e as? JsonObject)?.let { o -> o.str("designation").ifEmpty { o.str("site") } } ?: (e as? JsonPrimitive)?.takeIf { p -> p.isString }?.content)?.ifEmpty { null } },
         )
     }
     val belts = r.o("asteroid_belt").objs("belts").map { b ->

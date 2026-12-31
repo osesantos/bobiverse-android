@@ -42,6 +42,15 @@ class PlacePickTest {
     }
 
     @Test
+    fun theLagrangeStepperAlsoOffersTheBodysSalvageSites() {
+        val p = pick.copy(salvage = mapOf("TAPELEX-1" to listOf("SAL-1", "SAL-2")))
+        var s = state.copy(places = mapOf("destination" to p), args = mapOf("destination" to "TAPELEX-1-L3"))
+        val seen = List(4) { s = s.stepPlace("destination", "lagrange", 1); s.args["destination"] }
+        assertEquals(listOf("TAPELEX-1-SAL-1", "TAPELEX-1-SAL-2", "TAPELEX-1", "TAPELEX-1-L4"), seen)
+        assertEquals("TAPELEX-1" to "SAL-2", splitPlace("TAPELEX-1-SAL-2"))
+    }
+
+    @Test
     fun steppingTheLocationWrapsAndDropsTheLagrangeOffAPlanet() {
         val s = state.copy(args = mapOf("destination" to "TAPELEX-1-L4"))
         assertEquals("TAPELEX-BELT-1", s.stepPlace("destination", "location", 1).args["destination"])

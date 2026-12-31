@@ -173,11 +173,16 @@ data class PlacePick(
     val galaxy: Boolean = false,
     /** False for rename, which names the body itself. */
     val lagrange: Boolean = true,
+    /** Salvage sites per location, as points such as "SAL-1". */
+    val salvage: Map<String, List<String>> = emptyMap(),
 ) {
-    /** [location] at [lagrange], which only a planet has. */
+    /** [location] at [lagrange], which only a planet or a body with salvage has. */
     fun at(location: String, lagrange: String) = if (onPlanet(location) && lagrange.isNotEmpty()) "$location-$lagrange" else location
 
-    fun onPlanet(location: String) = this.lagrange && location in planets
+    fun onPlanet(location: String) = this.lagrange && (location in planets || !salvage[location].isNullOrEmpty())
+
+    /** The lagrange stepper's values at [location]: L4…L3, its salvage sites, then the body itself. */
+    fun points(location: String) = LAGRANGES.dropLast(1) + salvage[location].orEmpty() + ""
 
     /** The prefill when there is one, else the first location at its L4. */
     fun initial(prefill: String) = prefill.ifEmpty { locations.firstOrNull()?.let { at(it.value, "L4") }.orEmpty() }
@@ -198,9 +203,9 @@ fun lagrangeFor(a: com.osesantos.bobiverse.data.ArgSpec) = a.name != "designatio
 /** The Lagrange stepper's order: L4 first, none last. */
 val LAGRANGES = listOf("L4", "L5", "L1", "L2", "L3", "")
 
-/** "SOL-3-L4" → ("SOL-3", "L4"); a place with no Lagrange point keeps an empty one. */
+/** "SOL-3-L4" → ("SOL-3", "L4") and "SOL-4-SAL-1" → ("SOL-4", "SAL-1"); a place with no point keeps an empty one. */
 fun splitPlace(v: String): Pair<String, String> =
-    Regex("^(.+)-(L[1-5])$").matchEntire(v)?.destructured?.let { (loc, lag) -> loc to lag } ?: (v to "")
+    Regex("^(.+?)-(L[1-5]|SAL-\\d+)$").matchEntire(v)?.destructured?.let { (loc, lag) -> loc to lag } ?: (v to "")
 
 /** The item [dir] steps from [cur], wrapping around. */
 fun <T> List<T>.step(cur: T, dir: Int): T = if (isEmpty()) cur else this[((indexOf(cur).coerceAtLeast(0) + dir) % size + size) % size]
@@ -211,7 +216,7 @@ fun CmdState.stepPlace(arg: String, part: String, dir: Int): CmdState {
     val (loc, lag) = splitPlace(args[arg].orEmpty())
     val v = when (part) {
         "location" -> p.at(p.locations.map { it.value }.step(loc, dir), lag.ifEmpty { "L4" })
-        "lagrange" -> p.at(loc, LAGRANGES.step(lag, dir))
+        "lagrange" -> p.at(loc, p.points(loc).step(lag, dir))
         else -> return this
     }
     return copy(args = args + (arg to v), error = "")

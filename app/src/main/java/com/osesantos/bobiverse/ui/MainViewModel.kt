@@ -599,7 +599,8 @@ class MainViewModel(
         }
         val all = listOfNotNull(sys.entryPoint.takeIf { it.isNotEmpty() && bodies.none { b -> b.value == entryAt } }?.let { Choice(it, "entry point") }) + bodies
         val planets = sys.bodies.filter { it.kind == com.osesantos.bobiverse.data.BodyKind.PLANET }.map { it.designation }.toSet()
-        return p.copy(locations = all.map { if (it.value == here) it.copy(label = it.label + " · here") else it }, planets = planets)
+        val salvage = sys.bodies.associate { b -> b.designation to b.salvageSites.mapNotNull { it.removePrefix(b.designation + "-").takeIf { pt -> pt != it } } }.filterValues { it.isNotEmpty() }
+        return p.copy(locations = all.map { if (it.value == here) it.copy(label = it.label + " · here") else it }, planets = planets, salvage = salvage)
     }
 }
 
