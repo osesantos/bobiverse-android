@@ -272,6 +272,21 @@ class MainViewModelTest {
     }
 
     @Test
+    fun aFerryStartsInTheSystemTheDeviceIsIn() = runBlocking {
+        val v = ready()
+        val snap = v.state.value.snapshot
+        val r = snap.replicants.first()
+        val other = snap.stars.first { it.designation != r.star }.designation
+        val ferry = v.catalogue.commands.first { it.directive == "ferry" }
+        val e = CmdEntry(ferry, "TC1", "transport controller", r.code, location = "$other-1", star = r.star)
+        v.openCommands(CmdState("x", listOf(e)))
+        v.pick(e).join()
+        val p = v.cmd().places.getValue("collect")
+        assertEquals(other, p.system)
+        assertEquals(other, p.systems.first().value)
+    }
+
+    @Test
     fun aReplicantTravelStepsThroughTheGalaxyNearestFirst() = runBlocking {
         val v = ready()
         val r = v.state.value.snapshot.replicants.first()

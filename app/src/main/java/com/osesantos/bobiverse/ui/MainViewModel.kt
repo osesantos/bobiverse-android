@@ -576,11 +576,14 @@ class MainViewModel(
         val s = _state.value.snapshot
         val galaxy = a.kind != "place"
         val prefill = e.prefill[a.name].orEmpty()
-        val systems = if (!galaxy) listOf(Choice(e.star)).filter { it.value.isNotEmpty() }
-        else com.osesantos.bobiverse.data.starList(s.stars, e.star).map { Choice(it.star.designation, if (it.star.designation == e.star) "here" else "%.1f ly".format(it.dist)) }
-        val star = com.osesantos.bobiverse.data.destStar(s.stars, prefill).takeIf { galaxy && it.isNotEmpty() } ?: e.star.ifEmpty { systems.firstOrNull()?.value.orEmpty() }
+        // A device may stand in another system than its owner.
+        val here = com.osesantos.bobiverse.data.destStar(s.stars, e.location).ifEmpty { e.star }
+        val known = if (!galaxy) emptyList()
+        else com.osesantos.bobiverse.data.starList(s.stars, here).map { Choice(it.star.designation, if (it.star.designation == here) "here" else "%.1f ly".format(it.dist)) }
+        val systems = listOf(known.firstOrNull { it.value == here } ?: Choice(here, "here")).filter { it.value.isNotEmpty() } + known.filter { it.value != here }
+        val star = com.osesantos.bobiverse.data.destStar(s.stars, prefill).takeIf { galaxy && it.isNotEmpty() } ?: here.ifEmpty { systems.firstOrNull()?.value.orEmpty() }
         if (star.isEmpty()) return null
-        val all = if (systems.none { it.value == star }) listOf(Choice(star)) + systems else systems
+        val all = if (systems.none { it.value == star }) systems + Choice(star) else systems
         return withLocations(PlacePick(all, star, galaxy = galaxy, lagrange = lagrangeFor(a)), e.location).withPrefill(prefill)
     }
 
