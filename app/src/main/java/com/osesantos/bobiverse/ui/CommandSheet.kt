@@ -47,7 +47,7 @@ fun tierColor(tier: String) = when (tier) {
 @Composable
 fun CommandSheet(c: CmdState, vm: MainViewModel) {
     ModalBottomSheet(onDismissRequest = vm::closeCommands, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = Pal.Bg) {
-        CommandBody(c, vm::pick, vm::setArg, { vm.toReview() }, { vm.send(it) }, vm::back, vm::closeCommands)
+        CommandBody(c, vm::pick, vm::setArg, { vm.toReview() }, { vm.send(it) }, vm::back, vm::closeCommands) { a, p, d -> vm.stepPlace(a, p, d) }
     }
 }
 
@@ -62,6 +62,7 @@ fun CommandBody(
     onSend: (String) -> Unit,
     onBack: () -> Unit,
     onClose: () -> Unit,
+    onPlace: (String, String, Int) -> Unit = { _, _, _ -> },
 ) = Column(Modifier.fillMaxWidth().heightIn(max = 640.dp).verticalScroll(rememberScrollState()).padding(16.dp).testTag("command")) {
     Text(c.heading, style = Mono.copy(color = Pal.Muted))
     Spacer(Modifier.height(10.dp))
@@ -85,7 +86,9 @@ fun CommandBody(
             e!!.spec.args.forEach { a ->
                 Text(a.name + if (a.required) "" else "  (optional)", Modifier.padding(top = 10.dp, bottom = 4.dp), style = Mono.copy(color = Pal.Primary))
                 val opts = c.choices[a.name]
-                if (a.kind == "resource_list" && c.stock.isNotEmpty()) StockRows(c, c.args[a.name].orEmpty()) { onArg(a.name, it) }
+                val place = c.places[a.name]
+                if (place != null) PlaceRows(a.name, place, c.args[a.name].orEmpty(), onPlace)
+                else if (a.kind == "resource_list" && c.stock.isNotEmpty()) StockRows(c, c.args[a.name].orEmpty()) { onArg(a.name, it) }
                 else if (a.kind == "device_list" && opts != null) Checklist(opts, c.args[a.name].orEmpty()) { onArg(a.name, it) }
                 else if (opts != null) FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     opts.forEach { o ->
@@ -178,6 +181,26 @@ private fun StockRows(c: CmdState, value: String, onChange: (String) -> Unit) = 
     if (c.stockNote.isNotEmpty()) Text("⚠ ${c.stockNote}", Modifier.padding(bottom = 6.dp).testTag("stock-note"), style = Mono.copy(color = Pal.Orange, fontSize = Small))
     val total = load.values.sum()
     Text("total $total" + if (c.free >= 0) " · ${c.free - total} free" else "", style = Mono.copy(color = Pal.Muted))
+}
+
+/** A place as steppers: system (galaxy only), location, and lagrange when the location is a planet. */
+@Composable
+private fun PlaceRows(arg: String, p: PlacePick, value: String, onStep: (String, String, Int) -> Unit) = Column {
+    val (loc, lag) = splitPlace(value)
+    @Composable
+    fun row(part: String, shown: String, note: String) = Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+        Text("$part:", Modifier.width(LabelW), style = Mono.copy(color = Pal.Muted))
+        Text("<", Modifier.tap("place-$arg-$part-prev") { onStep(arg, part, -1) }, style = Mono.copy(color = Pal.Primary, fontWeight = FontWeight.Bold))
+        Column(Modifier.weight(1f).testTag("place-$arg-$part"), horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
+            Text(shown, style = Mono.copy(fontWeight = FontWeight.Bold))
+            if (note.isNotEmpty()) Text(note, style = Mono.copy(color = Pal.Muted, fontSize = Tiny))
+        }
+        Text(">", Modifier.tap("place-$arg-$part-next") { onStep(arg, part, 1) }, style = Mono.copy(color = Pal.Primary, fontWeight = FontWeight.Bold))
+    }
+    if (p.galaxy) row("system", p.system, p.systems.firstOrNull { it.value == p.system }?.label?.takeIf { it != p.system }.orEmpty())
+    if (p.locations.isEmpty()) Text("◐ loading locations…", style = Mono.copy(color = Pal.Muted, fontSize = Small))
+    else row("location", loc, p.locations.firstOrNull { it.value == loc }?.label?.takeIf { it != loc }.orEmpty())
+    if (loc in p.planets) row("lagrange", lag.ifEmpty { "—" }, LAGRANGE_NOTES[lag].orEmpty())
 }
 
 /** adopt/release: a tickable row per device; the value is the ticked codes. */

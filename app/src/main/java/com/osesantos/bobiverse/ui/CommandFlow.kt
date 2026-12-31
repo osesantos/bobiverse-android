@@ -49,6 +49,8 @@ data class CmdState(
     val free: Int = -1,
     /** Collect: why the rows are not capped by stock, such as "no stock known at HELKLEUS-1 · stock is at …". */
     val stockNote: String = "",
+    /** Place args picked as system / location / lagrange steppers instead of typed. */
+    val places: Map<String, PlacePick> = emptyMap(),
 ) {
     /** The most of [res] that can be loaded: what is stocked, and what still fits beside the other rows. */
     fun maxFor(res: String, load: Map<String, Int>): Int {
@@ -157,6 +159,55 @@ fun fleetChoices(s: Snapshot, star: String, ctl: Device, release: Boolean): Pair
     }
     val out = inStar.filter { !it.host && "ami" !in it.features && "controller" !in it.type && it.manager != ctl.code }.sortedBy { if (runs(it)) 0 else 1 }
     return out to out.filter { runs(it) && it.manager.isEmpty() }.map { it.code }.toSet()
+}
+
+/**
+ * A place arg's steppers: the [systems] it can reach (only the current one unless [galaxy]), the chosen [system]'s
+ * [locations], and which of them are planets with Lagrange points. The arg's value is "LOCATION" or "LOCATION-L4".
+ */
+data class PlacePick(
+    val systems: List<Choice>,
+    val system: String,
+    val locations: List<Choice> = emptyList(),
+    val planets: Set<String> = emptySet(),
+    val galaxy: Boolean = false,
+) {
+    /** [location] at [lagrange], which only a planet has. */
+    fun at(location: String, lagrange: String) = if (location in planets && lagrange.isNotEmpty()) "$location-$lagrange" else location
+
+    /** The prefill when there is one, else the first location at its L4. */
+    fun initial(prefill: String) = prefill.ifEmpty { locations.firstOrNull()?.let { at(it.value, "L4") }.orEmpty() }
+
+    /** Offers a prefilled location (one picked on the map) first when the list does not have it. */
+    fun withPrefill(prefill: String): PlacePick {
+        val loc = splitPlace(prefill).first
+        return if (loc.isEmpty() || locations.any { it.value == loc }) this else copy(locations = listOf(Choice(loc)) + locations)
+    }
+}
+
+/** Galaxy-wide place args: a replicant's travel and the ferry route, typed in the catalogue. */
+fun isPlaceArg(a: com.osesantos.bobiverse.data.ArgSpec) = a.kind == "place" || (a.kind == "text" && a.name in setOf("destination", "collect", "deliver"))
+
+/** The Lagrange stepper's order: L4 first, none last. */
+val LAGRANGES = listOf("L4", "L5", "L1", "L2", "L3", "")
+
+/** "SOL-3-L4" → ("SOL-3", "L4"); a place with no Lagrange point keeps an empty one. */
+fun splitPlace(v: String): Pair<String, String> =
+    Regex("^(.+)-(L[1-5])$").matchEntire(v)?.destructured?.let { (loc, lag) -> loc to lag } ?: (v to "")
+
+/** The item [dir] steps from [cur], wrapping around. */
+fun <T> List<T>.step(cur: T, dir: Int): T = if (isEmpty()) cur else this[((indexOf(cur).coerceAtLeast(0) + dir) % size + size) % size]
+
+/** Steps a place arg's location or lagrange; a new planet keeps the chosen point, or L4. */
+fun CmdState.stepPlace(arg: String, part: String, dir: Int): CmdState {
+    val p = places[arg] ?: return this
+    val (loc, lag) = splitPlace(args[arg].orEmpty())
+    val v = when (part) {
+        "location" -> p.at(p.locations.map { it.value }.step(loc, dir), lag.ifEmpty { "L4" })
+        "lagrange" -> p.at(loc, LAGRANGES.step(lag, dir))
+        else -> return this
+    }
+    return copy(args = args + (arg to v), error = "")
 }
 
 /** Validates the args and moves to review, or keeps the form with the reason. */

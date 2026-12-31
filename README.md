@@ -104,7 +104,9 @@ Fixes and FTL (before M8):
 - After a send the app refreshes every 3 s for 45 s, reading events past their cache. The fleet is read again as soon as a new device event arrives, or when a travel or print should have ended, instead
   of waiting for the cache (60 s for devices), so arrivals and progress match.
 - SYSTEM (third tab) opens the system your first replicant is in; back lists every star you have something in.
-- Travel lists each planet's Lagrange L4 right under it, and L5, L1, L2, L3 after the bodies.
+- Places are picked with `< >` steppers: `location` and, on a planet, `lagrange` (L4 by default, `—` for the
+  planet itself). A replicant's travel and the ferry route add a `system` row, starting at the current system and
+  stepping out nearest first. Device travel, shuttle, delivery, consolidate, salvage and detonate stay in the system.
 - FTL: `activate` a relay at L4/L5, `link_slingshot` to an empty matrix here, teleport picks slingshots here (with
   their capacity against the 80% needed) and empty matrices elsewhere; transfer picks empty matrices here.
 - FLEET has a RELAY section per star with a relay or hub, listing your devices there to inspect and command.

@@ -137,8 +137,8 @@ fun teleportTargets(s: com.osesantos.bobiverse.data.Snapshot, e: CmdEntry): List
 /** Refreshes every 3 s for 45 s after a send, reading events past their cache. */
 private const val FOLLOW_REFRESHES = 15
 
-/** The other Lagrange points, offered after the bodies (L4 sits under each planet). */
-private val LAGRANGE = listOf("L5" to "stable, behind the planet", "L1" to "towards the star", "L2" to "behind the planet, in shade", "L3" to "opposite side of the orbit")
+/** What each Lagrange point is, shown under the lagrange stepper. */
+val LAGRANGE_NOTES = mapOf("L4" to "stable, ahead of the planet", "L5" to "stable, behind the planet", "L1" to "towards the star", "L2" to "behind the planet, in shade", "L3" to "opposite side of the orbit", "" to "the planet itself")
 
 class MainViewModel(
     private val feed: Feed,
@@ -452,7 +452,7 @@ class MainViewModel(
         cmd {
             it.copy(
                 stage = Stage.FORM, entry = entry, args = args, choices = emptyMap(), error = "", preview = "", result = "", request = null,
-                stock = collect?.stock.orEmpty(), free = collect?.free ?: -1, stockNote = collect?.stockNote.orEmpty(),
+                stock = collect?.stock.orEmpty(), free = collect?.free ?: -1, stockNote = collect?.stockNote.orEmpty(), places = emptyMap(),
             )
         }
         if (entry.spec.args.isEmpty()) {
@@ -460,12 +460,25 @@ class MainViewModel(
             return@launch
         }
         val choices = choicesFor(entry)
+        val places = entry.spec.args.filter(::isPlaceArg).mapNotNull { a -> placePick(entry, a)?.let { a.name to it } }.toMap()
         cmd { c ->
             if (c.entry != entry) return@cmd c
             val args = c.args.toMutableMap()
             choices.forEach { (name, opts) -> if (args[name].isNullOrEmpty() && entry.spec.args.first { it.name == name }.required) opts.firstOrNull()?.let { args[name] = it.value } }
-            c.copy(choices = choices, args = args)
+            places.forEach { (name, p) -> args[name] = p.initial(args[name].orEmpty()) }
+            c.copy(choices = choices, args = args, places = places)
         }
+    }
+
+    /** One tap on a place stepper; a new system loads its locations and lands on the first one at L4. */
+    fun stepPlace(arg: String, part: String, dir: Int) = viewModelScope.launch {
+        if (part != "system") return@launch cmd { it.stepPlace(arg, part, dir) }
+        val c = _state.value.cmd ?: return@launch
+        val p = c.places[arg] ?: return@launch
+        val star = p.systems.map { it.value }.step(p.system, dir)
+        cmd { it.copy(places = it.places + (arg to p.copy(system = star, locations = emptyList(), planets = emptySet())), args = it.args + (arg to star)) }
+        val loaded = withLocations(p.copy(system = star), c.entry?.location.orEmpty())
+        cmd { it.takeIf { x -> x.places[arg]?.system != star } ?: it.copy(places = it.places + (arg to loaded), args = it.args + (arg to loaded.initial(""))) }
     }
 
     fun setArg(name: String, value: String) = cmd { it.copy(args = it.args + (name to value), error = "") }
@@ -533,7 +546,6 @@ class MainViewModel(
                     .flatMap { feed.details(it.designation).first?.kuiper.orEmpty() }.map { Choice(it.designation, "${it.mass} ${it.composition}".trim()) }
                 e.spec.name == "research" && a.name == "topic" -> feed.research(e.target).first.orEmpty()
                     .map { Choice(it.topic, (if (it.completed) "✓ done · " else "") + it.title) }
-                a.kind == "place" && e.star.isNotEmpty() -> places(e.star, e.location, e.prefill[a.name].orEmpty())
                 a.kind == "site" && e.location.isNotEmpty() -> listOf(Choice("", "any site")) + feed.details(e.location).first?.sites.orEmpty().map { Choice(it.code, it.kind) }
                 a.kind == "device_list" -> s.replicants.flatMap { it.devices }.firstOrNull { it.code == e.target }?.let { ctl ->
                     fleetChoices(s, e.star, ctl, e.spec.name == "release").first.map { d -> Choice(d.code, d.type.replace('_', ' ') + " · " + d.activity.word + if (d.manager.isNotEmpty()) " · ↳ ${d.manager}" else "") }
@@ -556,19 +568,33 @@ class MainViewModel(
         }.filterValues { it.isNotEmpty() }
     }
 
-    /** The system's locations, outwards from the star, keeping a prefilled destination such as one picked on the map. */
-    private suspend fun places(star: String, here: String, prefill: String): List<Choice> {
-        val sys = feed.system(star).first ?: return if (prefill.isEmpty()) emptyList() else listOf(Choice(prefill))
-        val all = listOfNotNull(sys.entryPoint.takeIf { it.isNotEmpty() }?.let { Choice(it, "entry point") }) +
-            sys.bodies.flatMap { b ->
-                listOf(Choice(b.designation, b.type + (if (b.au > 0) " · %.2f AU".format(b.au) else ""))) +
-                    // Each planet's L4 right under it: the stable point relays and hubs need (docs: locations).
-                    if (b.kind == com.osesantos.bobiverse.data.BodyKind.PLANET) listOf(Choice("${b.designation}-L4", "↳ Lagrange L4 · stable")) else emptyList()
-            } + sys.bodies.filter { it.kind == com.osesantos.bobiverse.data.BodyKind.PLANET }.flatMap { b ->
-                LAGRANGE.map { (n, what) -> Choice("${b.designation}-$n", "Lagrange $n · $what") }
-            }
-        val marked = all.map { if (it.value == here) it.copy(label = it.label + " · here") else it }
-        return if (prefill.isNotEmpty() && marked.none { it.value == prefill }) listOf(Choice(prefill)) + marked else marked
+    /**
+     * The steppers for a place arg: in a system travel only [e]'s star, in a galaxy one (a replicant's travel, a
+     * ferry) every known star nearest first. The star of a prefilled destination is chosen. Null when no star is known.
+     */
+    private suspend fun placePick(e: CmdEntry, a: com.osesantos.bobiverse.data.ArgSpec): PlacePick? {
+        val s = _state.value.snapshot
+        val galaxy = a.kind != "place"
+        val prefill = e.prefill[a.name].orEmpty()
+        val systems = if (!galaxy) listOf(Choice(e.star)).filter { it.value.isNotEmpty() }
+        else com.osesantos.bobiverse.data.starList(s.stars, e.star).map { Choice(it.star.designation, if (it.star.designation == e.star) "here" else "%.1f ly".format(it.dist)) }
+        val star = com.osesantos.bobiverse.data.destStar(s.stars, prefill).takeIf { galaxy && it.isNotEmpty() } ?: e.star.ifEmpty { systems.firstOrNull()?.value.orEmpty() }
+        if (star.isEmpty()) return null
+        val all = if (systems.none { it.value == star }) listOf(Choice(star)) + systems else systems
+        return withLocations(PlacePick(all, star, galaxy = galaxy), e.location).withPrefill(prefill)
+    }
+
+    /** The system's locations, outwards from the star; an unscanned one offers the star itself. */
+    private suspend fun withLocations(p: PlacePick, here: String): PlacePick {
+        val unscanned = p.copy(locations = listOf(Choice(p.system, "the star · not scanned")), planets = emptySet())
+        val sys = feed.system(p.system).first?.takeIf { it.bodies.isNotEmpty() } ?: return unscanned
+        val (entryAt, entryLag) = splitPlace(sys.entryPoint)
+        val bodies = sys.bodies.map { b ->
+            Choice(b.designation, b.type + (if (b.au > 0) " · %.2f AU".format(b.au) else "") + if (b.designation == entryAt) " · entry point" + (if (entryLag.isEmpty()) "" else " at $entryLag") else "")
+        }
+        val all = listOfNotNull(sys.entryPoint.takeIf { it.isNotEmpty() && bodies.none { b -> b.value == entryAt } }?.let { Choice(it, "entry point") }) + bodies
+        val planets = sys.bodies.filter { it.kind == com.osesantos.bobiverse.data.BodyKind.PLANET }.map { it.designation }.toSet()
+        return p.copy(locations = all.map { if (it.value == here) it.copy(label = it.label + " · here") else it }, planets = planets)
     }
 }
 

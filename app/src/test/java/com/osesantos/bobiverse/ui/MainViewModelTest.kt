@@ -256,16 +256,37 @@ class MainViewModelTest {
     }
 
     @Test
-    fun travelOffersEachPlanetsL4UnderItAndTheOtherPointsAfter() = runBlocking {
+    fun aSystemTravelPicksALocationInTheCurrentSystemAtL4() = runBlocking {
         val v = ready()
         val e = CmdEntry(v.catalogue.find("device", "travel"), "A1B2C3D4", "drone", star = "CORJORYX")
         v.openCommands(CmdState("x", listOf(e)))
         v.pick(e).join()
-        val places = v.cmd().choices.values.first { c -> c.any { it.value.endsWith("-L4") } }.map { it.value }
-        val planet = places.first { "$it-L4" in places }
-        assertEquals("$planet-L4", places[places.indexOf(planet) + 1])
-        assertTrue(places.takeLast(4).all { it.startsWith("$planet-L") || "-L" in it })
-        assertTrue("$planet-L5" in places)
+        val p = v.cmd().places.getValue("destination")
+        assertEquals(listOf("CORJORYX"), p.systems.map { it.value })
+        assertTrue(p.planets.isNotEmpty() && p.locations.none { "-L" in it.value })
+        assertEquals(p.initial(""), v.cmd().args["destination"])
+        val planet = p.planets.first()
+        v.setArg("destination", "$planet-L4")
+        v.stepPlace("destination", "lagrange", 1).join()
+        assertEquals("$planet-L5", v.cmd().args["destination"])
+    }
+
+    @Test
+    fun aReplicantTravelStepsThroughTheGalaxyNearestFirst() = runBlocking {
+        val v = ready()
+        val r = v.state.value.snapshot.replicants.first()
+        val e = CmdEntry(v.catalogue.find("replicant", "travel"), r.code, r.name, r.code, location = r.location, star = r.star)
+        v.openCommands(CmdState("x", listOf(e)))
+        v.pick(e).join()
+        val p = v.cmd().places.getValue("destination")
+        assertTrue(p.galaxy)
+        assertEquals(r.star, p.system)
+        assertEquals(r.star, p.systems.first().value)
+        if (p.systems.size > 1) {
+            v.stepPlace("destination", "system", 1).join()
+            assertEquals(p.systems[1].value, v.cmd().places.getValue("destination").system)
+            assertTrue(v.cmd().args["destination"].orEmpty().startsWith(p.systems[1].value))
+        }
     }
 
     @Test
