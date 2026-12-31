@@ -171,9 +171,13 @@ data class PlacePick(
     val locations: List<Choice> = emptyList(),
     val planets: Set<String> = emptySet(),
     val galaxy: Boolean = false,
+    /** False for rename, which names the body itself. */
+    val lagrange: Boolean = true,
 ) {
     /** [location] at [lagrange], which only a planet has. */
-    fun at(location: String, lagrange: String) = if (location in planets && lagrange.isNotEmpty()) "$location-$lagrange" else location
+    fun at(location: String, lagrange: String) = if (onPlanet(location) && lagrange.isNotEmpty()) "$location-$lagrange" else location
+
+    fun onPlanet(location: String) = this.lagrange && location in planets
 
     /** The prefill when there is one, else the first location at its L4. */
     fun initial(prefill: String) = prefill.ifEmpty { locations.firstOrNull()?.let { at(it.value, "L4") }.orEmpty() }
@@ -187,6 +191,9 @@ data class PlacePick(
 
 /** Galaxy-wide place args: a replicant's travel and the ferry route, typed in the catalogue. */
 fun isPlaceArg(a: com.osesantos.bobiverse.data.ArgSpec) = a.kind == "place" || (a.kind == "text" && a.name in setOf("destination", "collect", "deliver"))
+
+/** Rename names a body, so its place never takes a Lagrange point. */
+fun lagrangeFor(a: com.osesantos.bobiverse.data.ArgSpec) = a.name != "designation"
 
 /** The Lagrange stepper's order: L4 first, none last. */
 val LAGRANGES = listOf("L4", "L5", "L1", "L2", "L3", "")

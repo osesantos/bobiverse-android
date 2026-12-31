@@ -581,7 +581,7 @@ class MainViewModel(
         val star = com.osesantos.bobiverse.data.destStar(s.stars, prefill).takeIf { galaxy && it.isNotEmpty() } ?: e.star.ifEmpty { systems.firstOrNull()?.value.orEmpty() }
         if (star.isEmpty()) return null
         val all = if (systems.none { it.value == star }) listOf(Choice(star)) + systems else systems
-        return withLocations(PlacePick(all, star, galaxy = galaxy), e.location).withPrefill(prefill)
+        return withLocations(PlacePick(all, star, galaxy = galaxy, lagrange = lagrangeFor(a)), e.location).withPrefill(prefill)
     }
 
     /** The system's locations, outwards from the star; an unscanned one offers the star itself. */

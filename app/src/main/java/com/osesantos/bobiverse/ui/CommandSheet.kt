@@ -200,7 +200,7 @@ private fun PlaceRows(arg: String, p: PlacePick, value: String, onStep: (String,
     if (p.galaxy) row("system", p.system, p.systems.firstOrNull { it.value == p.system }?.label?.takeIf { it != p.system }.orEmpty())
     if (p.locations.isEmpty()) Text("◐ loading locations…", style = Mono.copy(color = Pal.Muted, fontSize = Small))
     else row("location", loc, p.locations.firstOrNull { it.value == loc }?.label?.takeIf { it != loc }.orEmpty())
-    if (loc in p.planets) row("lagrange", lag.ifEmpty { "—" }, LAGRANGE_NOTES[lag].orEmpty())
+    if (p.onPlanet(loc)) row("lagrange", lag.ifEmpty { "—" }, LAGRANGE_NOTES[lag].orEmpty())
 }
 
 /** adopt/release: a tickable row per device; the value is the ticked codes. */

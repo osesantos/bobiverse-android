@@ -29,6 +29,13 @@ class PlacePickTest {
     }
 
     @Test
+    fun renameNamesThePlanetNotALagrangePoint() {
+        val p = pick.copy(lagrange = lagrangeFor(ArgSpec("designation", "place", true)))
+        assertEquals("TAPELEX-1", p.initial(""))
+        assertEquals("TAPELEX-1", state.copy(places = mapOf("destination" to p), args = mapOf("destination" to "TAPELEX-1")).stepPlace("destination", "lagrange", 1).args["destination"])
+    }
+
+    @Test
     fun aPrefilledPlaceIsKeptAndOfferedFirstWhenUnknown() {
         assertEquals("TAPELEX-2", pick.initial("TAPELEX-2"))
         assertEquals("TAPELEX-9", pick.withPrefill("TAPELEX-9").locations.first().value)
